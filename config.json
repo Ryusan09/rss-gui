@@ -1,25 +1,32 @@
 {
   "engine": "codex",
   "geminiModel": "gemini-2.5-flash",
-  "topicFilter": "AI・人工知能に関連する技術的なニュース",
-  "feeds": [
+  "genres": [
     {
-      "name": "OpenAI Blog",
-      "url": "https://openai.com/blog/rss.xml",
-      "limit": 5,
-      "enabled": true
-    },
-    {
-      "name": "Google AI Blog",
-      "url": "https://blog.google/technology/ai/rss/",
-      "limit": 5,
-      "enabled": true
-    },
-    {
-      "name": "MIT Tech Review AI",
-      "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
-      "limit": 5,
-      "enabled": true
+      "id": "default",
+      "name": "デフォルト",
+      "enabled": true,
+      "topicFilter": "AI・人工知能に関連する技術的なニュース",
+      "feeds": [
+        {
+          "name": "OpenAI Blog",
+          "url": "https://openai.com/blog/rss.xml",
+          "limit": 5,
+          "enabled": true
+        },
+        {
+          "name": "Google AI Blog",
+          "url": "https://blog.google/technology/ai/rss/",
+          "limit": 5,
+          "enabled": true
+        },
+        {
+          "name": "MIT Tech Review AI",
+          "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+          "limit": 5,
+          "enabled": true
+        }
+      ]
     }
   ]
 }
