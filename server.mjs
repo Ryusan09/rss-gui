@@ -1,11 +1,12 @@
 import express from "express";
 import Parser from "rss-parser";
 import fetch from "node-fetch";
-import { readFileSync, writeFileSync, existsSync } from "fs";
+import { readFileSync, writeFileSync, existsSync, unlinkSync } from "fs";
 import { execSync } from "child_process";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { randomUUID } from "crypto";
+import { tmpdir } from "os";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -176,12 +177,27 @@ app.post("/api/config", (req, res) => {
 // ---------- LLM呼び出し ----------
 async function callLLM(prompt, config) {
   if (config.engine === "codex") {
-    const safePrompt = prompt.replace(/"/g, '\\"').replace(/\n/g, " ").slice(0, 2000);
-    const result = execSync(`codex -q --full-auto "${safePrompt}"`, {
-      encoding: "utf-8",
-      timeout: 90000,
-    });
-    return result.trim();
+    // codex exec を非対話で実行。プロンプトは stdin で渡し(エスケープ事故防止)、
+    // 最終メッセージだけを一時ファイルに出力して読み取る。
+    const outFile = join(tmpdir(), `codex-${randomUUID()}.txt`);
+    try {
+      execSync(
+        `codex exec --skip-git-repo-check --sandbox read-only --color never -o "${outFile}" -`,
+        {
+          input: prompt,
+          encoding: "utf-8",
+          timeout: 120000,
+          stdio: ["pipe", "ignore", "pipe"],
+        }
+      );
+      const out = readFileSync(outFile, "utf-8").trim();
+      if (!out) throw new Error("codex から応答がありません（`codex login` でログイン済みか確認してください）");
+      return out;
+    } finally {
+      try {
+        unlinkSync(outFile);
+      } catch {}
+    }
   }
 
   // Gemini API
