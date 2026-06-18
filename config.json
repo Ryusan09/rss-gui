@@ -1,32 +1,226 @@
 {
-  "engine": "codex",
+  "engine": "gemini",
   "geminiModel": "gemini-2.5-flash",
-  "genres": [
+  "nodes": [
     {
       "id": "default",
-      "name": "デフォルト",
+      "type": "filter",
+      "x": 120,
+      "y": 300,
+      "name": "AI系",
       "enabled": true,
-      "topicFilter": "AI・人工知能に関連する技術的なニュース",
-      "feeds": [
-        {
-          "name": "OpenAI Blog",
-          "url": "https://openai.com/blog/rss.xml",
-          "limit": 5,
-          "enabled": true
-        },
-        {
-          "name": "Google AI Blog",
-          "url": "https://blog.google/technology/ai/rss/",
-          "limit": 5,
-          "enabled": true
-        },
-        {
-          "name": "MIT Tech Review AI",
-          "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
-          "limit": 5,
-          "enabled": true
-        }
-      ]
+      "prompt": "AI・人工知能に関連する技術的なニュース",
+      "limit": 20
+    },
+    {
+      "id": "95a601a6-b7ff-470a-bc6c-a50d1e452d07",
+      "type": "feed",
+      "x": 10,
+      "y": 60,
+      "name": "OpenAI Blog",
+      "enabled": true,
+      "url": "https://openai.com/blog/rss.xml",
+      "limit": 5
+    },
+    {
+      "id": "8b08302c-233a-4f9a-a0b3-c5cb803cb8eb",
+      "type": "feed",
+      "x": 130,
+      "y": 60,
+      "name": "Google AI Blog",
+      "enabled": true,
+      "url": "https://blog.google/technology/ai/rss/",
+      "limit": 5
+    },
+    {
+      "id": "4fb1ac21-a210-4afa-b78e-68a5694bcb4f",
+      "type": "feed",
+      "x": 250,
+      "y": 60,
+      "name": "MIT Tech Review AI",
+      "enabled": true,
+      "url": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+      "limit": 5
+    },
+    {
+      "id": "aaeb3c3c-cb50-4a30-8ab5-9f0ad943fc27",
+      "type": "discord",
+      "x": 120,
+      "y": 569,
+      "name": "AI系",
+      "enabled": true,
+      "channel": ""
+    },
+    {
+      "id": "532ac640-a417-42b7-8ef8-636e44c91bbd",
+      "type": "filter",
+      "x": 480,
+      "y": 324,
+      "name": "企業テック",
+      "enabled": true,
+      "prompt": "",
+      "limit": 20
+    },
+    {
+      "id": "df889a22-d426-453d-b507-6fa502a9854f",
+      "type": "feed",
+      "x": 480,
+      "y": 53,
+      "name": "企業テック",
+      "enabled": true,
+      "url": "https://yamadashy.github.io/tech-blog-rss-feed/feeds/rss.xml",
+      "limit": 10
+    },
+    {
+      "id": "beaac31c-c116-4da2-ab22-99f83fb74ebd",
+      "type": "discord",
+      "x": 485,
+      "y": 599,
+      "name": "企業テック",
+      "enabled": true,
+      "channel": ""
+    },
+    {
+      "id": "720a1f7f-18e2-42bc-93f9-6a7d6e4e6d27",
+      "type": "filter",
+      "x": 840,
+      "y": 300,
+      "name": "技術系",
+      "enabled": true,
+      "prompt": "",
+      "limit": 20
+    },
+    {
+      "id": "5d0df18b-ebf5-4aef-ae8f-c5cc8f1e3962",
+      "type": "feed",
+      "x": 730,
+      "y": 60,
+      "name": "qiita",
+      "enabled": true,
+      "url": "https://qiita.com/popular-items/feed",
+      "limit": 5
+    },
+    {
+      "id": "ecca4f69-ff42-4ce2-8437-a4736cf06ba7",
+      "type": "feed",
+      "x": 862,
+      "y": 59,
+      "name": "zenn",
+      "enabled": true,
+      "url": "https://zenn.dev/zenn/articles/zenn-feed-rss",
+      "limit": 5
+    },
+    {
+      "id": "4bcbdced-2d21-4c87-95a1-ac3afe4789c7",
+      "type": "feed",
+      "x": 970,
+      "y": 60,
+      "name": "はてなブログ",
+      "enabled": true,
+      "url": "https://b.hatena.ne.jp/hotentry/it.rss",
+      "limit": 5
+    },
+    {
+      "id": "a419cea6-90e5-49b5-8c6c-0877bca4bf74",
+      "type": "feed",
+      "x": 1090,
+      "y": 60,
+      "name": "CodeZine",
+      "enabled": true,
+      "url": "https://codezine.jp/help/rss/",
+      "limit": 5
+    },
+    {
+      "id": "5faec15c-0a09-4dc9-8148-8a9198e58a98",
+      "type": "discord",
+      "x": 840,
+      "y": 540,
+      "name": "技術系",
+      "enabled": true,
+      "channel": ""
+    },
+    {
+      "id": "e717a03e-73d6-49ed-b1ea-0ebbd183474b",
+      "type": "filter",
+      "x": 1352,
+      "y": 275,
+      "name": "ニュース系",
+      "enabled": true,
+      "prompt": "",
+      "limit": 20
+    },
+    {
+      "id": "bccd2967-28c7-4216-afef-89a4941379e2",
+      "type": "feed",
+      "x": 1338,
+      "y": 49,
+      "name": "NHKニュース",
+      "enabled": true,
+      "url": "https://www.nhk.or.jp/toppage/rss/index.html",
+      "limit": 5
+    },
+    {
+      "id": "8e036668-c0f3-4c95-8242-0e56f128e2af",
+      "type": "discord",
+      "x": 1200,
+      "y": 540,
+      "name": "ニュース系",
+      "enabled": true,
+      "channel": ""
+    }
+  ],
+  "edges": [
+    {
+      "from": "95a601a6-b7ff-470a-bc6c-a50d1e452d07",
+      "to": "default"
+    },
+    {
+      "from": "8b08302c-233a-4f9a-a0b3-c5cb803cb8eb",
+      "to": "default"
+    },
+    {
+      "from": "4fb1ac21-a210-4afa-b78e-68a5694bcb4f",
+      "to": "default"
+    },
+    {
+      "from": "default",
+      "to": "aaeb3c3c-cb50-4a30-8ab5-9f0ad943fc27"
+    },
+    {
+      "from": "df889a22-d426-453d-b507-6fa502a9854f",
+      "to": "532ac640-a417-42b7-8ef8-636e44c91bbd"
+    },
+    {
+      "from": "532ac640-a417-42b7-8ef8-636e44c91bbd",
+      "to": "beaac31c-c116-4da2-ab22-99f83fb74ebd"
+    },
+    {
+      "from": "5d0df18b-ebf5-4aef-ae8f-c5cc8f1e3962",
+      "to": "720a1f7f-18e2-42bc-93f9-6a7d6e4e6d27"
+    },
+    {
+      "from": "ecca4f69-ff42-4ce2-8437-a4736cf06ba7",
+      "to": "720a1f7f-18e2-42bc-93f9-6a7d6e4e6d27"
+    },
+    {
+      "from": "4bcbdced-2d21-4c87-95a1-ac3afe4789c7",
+      "to": "720a1f7f-18e2-42bc-93f9-6a7d6e4e6d27"
+    },
+    {
+      "from": "a419cea6-90e5-49b5-8c6c-0877bca4bf74",
+      "to": "720a1f7f-18e2-42bc-93f9-6a7d6e4e6d27"
+    },
+    {
+      "from": "720a1f7f-18e2-42bc-93f9-6a7d6e4e6d27",
+      "to": "5faec15c-0a09-4dc9-8148-8a9198e58a98"
+    },
+    {
+      "from": "bccd2967-28c7-4216-afef-89a4941379e2",
+      "to": "e717a03e-73d6-49ed-b1ea-0ebbd183474b"
+    },
+    {
+      "from": "e717a03e-73d6-49ed-b1ea-0ebbd183474b",
+      "to": "8e036668-c0f3-4c95-8242-0e56f128e2af"
     }
   ]
 }

@@ -2,18 +2,19 @@
 
 RSS フィードを **AI で要約・フィルタリング** し、条件に合った記事だけを **Discord に自動投稿** するセルフホスト型の Web ツールです。
 
-「AIニュース」「ARグラス」など複数の**ジャンル**を作り、ジャンルごとに *トピックフィルター・フィード・Discord 投稿先* を個別に管理できます。Run を押すと、有効なすべてのジャンルが順番に処理されます。
+**ノードベースのビジュアルエディタ**で、`フィード → フィルター → Discord` をドラッグ＆接続して情報の流れを組み立てられます。Run を押すと、有効なすべてのフィルターがグラフに沿って順番に処理されます。
 
 ---
 
 ## ✨ 主な機能
 
-- 🗂 **複数ジャンル管理** — ジャンルごとにフィルター / RSS フィード / Discord Webhook を個別設定
+- 🕸 **ノードグラフ編集** — フィード / フィルター / Discord の各ノードをキャンバスに配置し、線で繋いでフローを構築。パン・ズーム・ドラッグ移動に対応
 - 🤖 **2 種類の AI エンジン** — Codex（ChatGPT Plus の CLI）または Gemini API（無料枠あり）を切り替え
 - 🎯 **自然言語フィルター** — 「AI に関する技術ニュースのみ」のように日本語で条件を指定するだけ
 - 📝 **自動要約・翻訳** — 各記事を AI が判定（PASSED / REJECTED）し、日本語で 2〜3 行に要約（英語記事は翻訳）
-- 💬 **Discord 連携** — 通過した記事をジャンルごとの Webhook に投稿
-- 📡 **リアルタイム表示** — SSE（Server-Sent Events）で処理状況をブラウザに逐次配信
+- 💬 **Discord 連携** — フィルターに接続した Discord ノードの Webhook へ通過記事を投稿（複数接続可）
+- 📊 **Live Flow** — SSE（Server-Sent Events）で処理状況をブラウザに逐次配信
+- 💾 **Export / Import** — 構成を JSON ファイルで書き出し・読み込み
 - 🔐 **シークレット分離** — API キーと Webhook URL はローカル専用ファイルに保存し、Git にコミットされません
 
 ---
@@ -48,17 +49,20 @@ npm start
 
 ## 🖥 使い方
 
-1. 右上の **エンジン** を選択（Codex / Gemini）
-   - Gemini を選ぶと API キー入力欄が表示されます
-2. 左の **「＋ ジャンルを追加」** でジャンルを作成
-3. 中央パネルで、選択中ジャンルの設定を入力
-   - **ジャンル名** — 一覧での表示名
-   - **トピックフィルター** — 通したい記事の条件を自然言語で（例:「AR グラスに関連する話題のみ」）
-   - **Discord Webhook** — 通過記事の投稿先（空なら投稿しない）
-   - **RSS フィード** — 取得元の URL と取得件数（Limit）
-4. 右上の **▶ Run** を押すと、有効なジャンルを順に処理し、結果が右パネルに表示されます
+1. ツールバーの **エンジン** を選択（codex / gemini）
+   - Gemini を選ぶと API キーとモデルの入力欄が表示されます
+2. ツールバーの **📡 RSS / 🛠 Filter / 💬 Discord** でノードを追加
+3. ノードの **下の端子（出力）から相手ノードへドラッグ**して接続
+   - `フィード → フィルター`、`フィルター → Discord` の順に繋ぎます
+   - 接続線をクリックすると削除できます
+4. 各ノードのフィールドを編集
+   - **フィード**: Name / Feed URL / Limit（取得件数）
+   - **フィルター**: Name / Prompt（通す条件を自然言語で）/ 最新何件まで
+   - **Discord**: Name / Channel（メモ）/ Webhook URL
+5. ツールバーの **▶ Run** で、有効なフィルターをグラフに沿って処理。結果は **📊 Live Flow** に流れます
 
-> 設定は入力するたびに自動保存されます。ジャンル / フィードは ● ボタンで有効・無効を切り替えられます。
+> 設定は編集のたびに自動保存されます。各ノードの ● ボタンで有効・無効、🗑 で削除できます。
+> キャンバスは背景ドラッグでパン、マウスホイール（または左下の ＋ / －）でズームします。
 
 ---
 
@@ -68,35 +72,35 @@ npm start
 
 ### `config.json`（Git で追跡 / 共有可）
 
-エンジン種別・Gemini モデル・ジャンル（フィルターとフィード）など、**機密でない設定**を保存します。
+エンジン種別・Gemini モデル・ノードグラフ（ノードと接続）など、**機密でない設定**を保存します。
 
 ```jsonc
 {
   "engine": "codex",
   "geminiModel": "gemini-2.5-flash",
-  "genres": [
-    {
-      "id": "ai-news",
-      "name": "AIニュース",
-      "enabled": true,
-      "topicFilter": "AI・人工知能に関連する技術的なニュース",
-      "feeds": [
-        { "name": "OpenAI Blog", "url": "https://openai.com/blog/rss.xml", "limit": 5, "enabled": true }
-      ]
-    }
+  "nodes": [
+    { "id": "feed-openai", "type": "feed",   "x": 120, "y": 60,  "name": "OpenAI Blog", "url": "https://openai.com/blog/rss.xml", "limit": 5, "enabled": true },
+    { "id": "filter-ai",   "type": "filter", "x": 340, "y": 300, "name": "AIニュース", "prompt": "AI・人工知能に関連する技術的なニュース", "limit": 20, "enabled": true },
+    { "id": "discord-ai",  "type": "discord","x": 340, "y": 540, "name": "AIニュース", "channel": "", "enabled": true }
+  ],
+  "edges": [
+    { "from": "feed-openai", "to": "filter-ai" },
+    { "from": "filter-ai",   "to": "discord-ai" }
   ]
 }
 ```
 
+`x` / `y` はキャンバス上の座標です。`edges` がノード同士の接続（情報の流れ）を表します。
+
 ### `config.local.json`（Git 管理外 / 各環境ローカル）
 
-**API キーと Discord Webhook URL** を保存します。`.gitignore` で除外されているため、リポジトリには含まれません。Webhook はジャンルの `id` をキーに紐付きます。
+**API キーと Discord Webhook URL** を保存します。`.gitignore` で除外されているため、リポジトリには含まれません。Webhook は Discord ノードの `id` をキーに紐付きます。
 
 ```jsonc
 {
   "geminiApiKey": "",
   "webhooks": {
-    "ai-news": "https://discord.com/api/webhooks/..."
+    "discord-ai": "https://discord.com/api/webhooks/..."
   }
 }
 ```
@@ -119,8 +123,8 @@ npm start
 rss-gui/
 ├── server.mjs          # Express サーバー（API・SSE・AI 呼び出し・Discord 投稿）
 ├── public/
-│   └── index.html      # フロントエンド（ジャンル / フィード / 結果の UI）
-├── config.json         # 共有可能な設定（Git 追跡）
+│   └── index.html      # フロントエンド（ノードエディタ / Live Flow）
+├── config.json         # 共有可能な設定（ノードグラフ・Git 追跡）
 ├── config.local.json   # シークレット（Git 除外）
 ├── package.json
 └── .gitignore
@@ -129,17 +133,19 @@ rss-gui/
 ## 🧩 仕組み
 
 ```
-RSS フィード ──▶ rss-parser で取得
-                     │
-                     ▼
-           各記事を AI が判定・要約（Codex / Gemini）
-                     │ PASSED のみ
-                     ▼
-             ジャンルごとの Discord Webhook へ投稿
-                     │
-                     ▼
-        SSE でブラウザにリアルタイム表示
+[feed] [feed] [feed]      ← 接続されたフィードを rss-parser で取得
+   \     |     /
+    ▼    ▼    ▼
+     [ filter ]           ← 各記事を AI が判定・要約（Codex / Gemini）
+         │  PASSED のみ
+         ▼
+     [ discord ]          ← 接続された Discord Webhook へ投稿
+         │
+         ▼
+   Live Flow (SSE)        ← ブラウザにリアルタイム表示
 ```
+
+各 **filter** ノードについて、接続された **feed** から記事を集め、AI で判定し、接続された **discord** へ投稿します。フィルターには複数のフィード／複数の Discord を接続できます。
 
 ---
 

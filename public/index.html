@@ -6,74 +6,78 @@
 <title>AI RSS Node</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0d1117;color:#c9d1d9;height:100vh;display:flex;flex-direction:column;overflow:hidden}
 
 /* --- Top Bar --- */
-.topbar{display:flex;align-items:center;gap:16px;padding:10px 20px;background:#161b22;border-bottom:1px solid #30363d}
-.topbar h1{font-size:16px;font-weight:600;color:#58a6ff;display:flex;align-items:center;gap:8px}
-.topbar h1 span{background:#238636;color:#fff;font-size:10px;padding:2px 8px;border-radius:10px}
-.topbar select,.topbar input{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:6px 10px;border-radius:6px;font-size:13px}
-.topbar select{cursor:pointer}
-.btn-run{background:#238636;color:#fff;border:none;padding:8px 24px;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;margin-left:auto;transition:background .2s}
+.topbar{display:flex;align-items:center;gap:10px;padding:8px 16px;background:#161b22;border-bottom:1px solid #30363d;flex-shrink:0;z-index:30}
+.topbar h1{font-size:15px;font-weight:600;color:#58a6ff;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.topbar h1 span{background:#238636;color:#fff;font-size:10px;padding:2px 8px;border-radius:10px;letter-spacing:1px}
+.tb-btn{background:#21262d;border:1px solid #30363d;color:#c9d1d9;padding:6px 12px;border-radius:6px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.tb-btn:hover{border-color:#58a6ff;color:#58a6ff}
+.tb-sep{width:1px;height:22px;background:#30363d;margin:0 2px}
+.topbar select{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:6px 10px;border-radius:6px;font-size:12px;cursor:pointer}
+.btn-run{background:#238636;color:#fff;border:1px solid #2ea043;padding:7px 20px;border-radius:6px;font-size:13px;font-weight:600;cursor:pointer;margin-left:auto}
 .btn-run:hover{background:#2ea043}
-.btn-run:disabled{background:#21262d;color:#484f58;cursor:not-allowed}
+.btn-run:disabled{background:#21262d;color:#484f58;cursor:not-allowed;border-color:#30363d}
 
-/* --- Main Layout --- */
-.main{display:flex;flex:1;overflow:hidden}
+/* --- Canvas --- */
+.stage{flex:1;position:relative;overflow:hidden}
+#viewport{position:absolute;inset:0;background:#0a0c10;
+  background-image:radial-gradient(#1b2129 1px,transparent 1px);background-size:24px 24px;cursor:grab}
+#viewport.panning{cursor:grabbing}
+#world{position:absolute;top:0;left:0;transform-origin:0 0;width:1px;height:1px}
+#edgeSvg{position:absolute;top:0;left:0;width:8000px;height:8000px;overflow:visible;pointer-events:none}
+#edgeSvg path.edge{fill:none;stroke:#3b82f6;stroke-width:2.5;opacity:.8;pointer-events:stroke;cursor:pointer}
+#edgeSvg path.edge:hover{stroke:#f85149;opacity:1}
+#edgeSvg path.temp{fill:none;stroke:#58a6ff;stroke-width:2.5;stroke-dasharray:6 4;opacity:.9}
 
-/* --- Left Panel: Genres --- */
-.panel-genres{width:240px;padding:16px;overflow-y:auto;border-right:1px solid #30363d}
-.panel-genres h2{font-size:13px;color:#8b949e;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
-.genre-card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:10px 12px;margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:8px;transition:border-color .15s}
-.genre-card:hover{border-color:#58a6ff}
-.genre-card.active{border-color:#58a6ff;background:#1c2333}
-.genre-card.disabled{opacity:.45}
-.genre-dot{width:8px;height:8px;border-radius:50%;background:#3fb950;flex-shrink:0}
-.genre-card.disabled .genre-dot{background:#484f58}
-.genre-card strong{font-size:13px;flex:1;color:#c9d1d9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.genre-card.active strong{color:#58a6ff}
-.genre-meta{font-size:10px;color:#8b949e}
-.genre-toggle,.genre-delete{cursor:pointer;background:none;border:none;font-size:14px;padding:2px 4px}
-.genre-toggle{color:#8b949e}
-.genre-delete{color:#f85149;border-radius:4px}
-.genre-delete:hover{background:rgba(248,81,73,.15)}
-.btn-add{width:100%;padding:10px;background:transparent;border:1px dashed #30363d;color:#8b949e;border-radius:8px;cursor:pointer;font-size:13px;transition:border-color .2s}
-.btn-add:hover{border-color:#58a6ff;color:#58a6ff}
+/* --- Nodes --- */
+.node{position:absolute;width:210px;background:#0d1117;border:1px solid #30363d;border-radius:10px;
+  box-shadow:0 6px 20px rgba(0,0,0,.45);user-select:none}
+.node.sel{border-color:#58a6ff;box-shadow:0 0 0 1px #58a6ff,0 6px 20px rgba(0,0,0,.5)}
+.node.off{opacity:.45}
+.node-head{display:flex;align-items:center;gap:6px;padding:7px 10px;border-radius:9px 9px 0 0;cursor:grab;font-size:12px;font-weight:600;color:#fff}
+.node.feed   .node-head{background:linear-gradient(90deg,#1f6feb,#388bfd)}
+.node.filter .node-head{background:linear-gradient(90deg,#8957e5,#a371f7)}
+.node.discord .node-head{background:linear-gradient(90deg,#238636,#2ea043)}
+.node-head .ico{font-size:12px}
+.node-head .ttl{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node-head button{background:rgba(255,255,255,.15);border:none;color:#fff;cursor:pointer;border-radius:4px;font-size:11px;width:20px;height:20px;line-height:1}
+.node-head button:hover{background:rgba(255,255,255,.3)}
+.node-body{padding:10px}
+.fld{margin-bottom:8px}
+.fld:last-child{margin-bottom:0}
+.fld label{display:block;font-size:10px;color:#8b949e;margin-bottom:3px;text-transform:uppercase;letter-spacing:.5px}
+.fld input,.fld textarea{width:100%;background:#161b22;border:1px solid #30363d;color:#c9d1d9;padding:6px 8px;border-radius:5px;font-size:12px;font-family:inherit;resize:vertical}
+.fld input:focus,.fld textarea:focus{border-color:#58a6ff;outline:none}
+.fld textarea{min-height:54px}
+.pill{display:inline-block;font-size:11px;color:#8b949e;background:#161b22;border:1px solid #30363d;border-radius:20px;padding:3px 10px;margin-top:4px}
 
-/* --- Center Panel: Settings --- */
-.panel-center{flex:1;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
-.setting-card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px}
-.setting-card h3{font-size:13px;color:#f0883e;margin-bottom:10px;display:flex;align-items:center;gap:6px}
-.setting-card textarea,.setting-card input{width:100%;background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:8px 10px;border-radius:6px;font-size:13px;font-family:inherit;resize:vertical}
-.setting-card textarea:focus,.setting-card input:focus,.setting-card select:focus{border-color:#58a6ff;outline:none}
-.setting-card textarea{min-height:60px}
-.gemini-settings{display:none}
-.gemini-settings.show{display:block}
-.empty-center{text-align:center;padding:60px 20px;color:#484f58}
+/* ports */
+.port{position:absolute;width:14px;height:14px;border-radius:50%;background:#0d1117;border:2px solid #58a6ff;left:50%;transform:translateX(-50%);cursor:crosshair;z-index:2}
+.port:hover{background:#58a6ff}
+.port.in{top:-8px}
+.port.out{bottom:-8px}
+.node.discord .port.out{display:none}
+.node.feed .port.in{display:none}
 
-/* --- Feeds within a genre --- */
-.feed-card{background:#0d1117;border:1px solid #30363d;border-radius:8px;padding:12px;margin-bottom:10px;position:relative}
-.feed-card.disabled{opacity:.45}
-.feed-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.feed-dot{width:8px;height:8px;border-radius:50%;background:#3fb950;flex-shrink:0}
-.feed-card.disabled .feed-dot{background:#484f58}
-.feed-header strong{font-size:13px;flex:1;color:#58a6ff}
-.feed-toggle{cursor:pointer;background:none;border:none;color:#8b949e;font-size:16px}
-.feed-delete{cursor:pointer;background:none;border:none;color:#f85149;font-size:14px;padding:2px 6px;border-radius:4px}
-.feed-delete:hover{background:rgba(248,81,73,.15)}
-.feed-field{margin-bottom:6px}
-.feed-field label{display:block;font-size:11px;color:#8b949e;margin-bottom:2px}
-.feed-field input{width:100%;background:#161b22;border:1px solid #30363d;color:#c9d1d9;padding:5px 8px;border-radius:4px;font-size:12px}
-.feed-field input:focus{border-color:#58a6ff;outline:none}
+/* --- Zoom controls --- */
+.zoom-ctl{position:absolute;left:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;z-index:20}
+.zoom-ctl button{width:34px;height:34px;background:#161b22;border:1px solid #30363d;color:#c9d1d9;border-radius:8px;font-size:16px;cursor:pointer}
+.zoom-ctl button:hover{border-color:#58a6ff;color:#58a6ff}
 
-/* --- Right Panel: Results --- */
-.panel-results{width:420px;border-left:1px solid #30363d;display:flex;flex-direction:column}
-.panel-results h2{font-size:13px;color:#8b949e;text-transform:uppercase;letter-spacing:1px;padding:16px 16px 12px}
-.results-list{flex:1;overflow-y:auto;padding:0 12px 12px}
+/* --- Live Flow panel --- */
+.flow{position:absolute;top:0;right:0;width:400px;height:100%;background:#0d1117f2;border-left:1px solid #30363d;display:none;flex-direction:column;z-index:25;backdrop-filter:blur(4px)}
+.flow.open{display:flex}
+.flow-head{display:flex;align-items:center;padding:12px 14px;border-bottom:1px solid #30363d}
+.flow-head h2{font-size:14px;color:#58a6ff;flex:1}
+.flow-head button{background:none;border:none;color:#8b949e;cursor:pointer;font-size:18px}
+.results-list{flex:1;overflow-y:auto;padding:10px 12px}
 .result-item{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;margin-bottom:8px}
 .genre-divider{font-size:12px;font-weight:700;color:#f0883e;margin:14px 4px 8px;padding-bottom:4px;border-bottom:1px solid #30363d}
 .result-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
-.badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px}
+.badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:4px}
 .badge.passed{background:rgba(63,185,80,.15);color:#3fb950}
 .badge.rejected{background:rgba(248,81,73,.15);color:#f85149}
 .badge.info{background:rgba(88,166,255,.15);color:#58a6ff}
@@ -83,369 +87,423 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
 .result-title a{color:inherit;text-decoration:none}
 .result-title a:hover{text-decoration:underline}
 .result-source{font-size:11px;color:#8b949e;margin-bottom:6px}
-.result-detail{font-size:12px;color:#8b949e;line-height:1.5;white-space:pre-wrap;max-height:100px;overflow-y:auto}
-.status-bar{padding:10px 16px;border-top:1px solid #30363d;font-size:12px;color:#8b949e;display:flex;align-items:center;gap:8px}
-.status-bar .spinner{width:14px;height:14px;border:2px solid #30363d;border-top-color:#58a6ff;border-radius:50%;animation:spin 1s linear infinite;display:none}
-.status-bar.running .spinner{display:block}
-@keyframes spin{to{transform:rotate(360deg)}}
+.result-detail{font-size:12px;color:#8b949e;line-height:1.5;white-space:pre-wrap;max-height:120px;overflow-y:auto}
 
-/* --- Scrollbar --- */
-::-webkit-scrollbar{width:6px}
+/* --- Status bar --- */
+.statusbar{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:6px 16px;background:#161b22;border-top:1px solid #30363d;font-size:12px;color:#8b949e}
+.statusbar .spinner{width:13px;height:13px;border:2px solid #30363d;border-top-color:#58a6ff;border-radius:50%;animation:spin 1s linear infinite;display:none}
+.statusbar.running .spinner{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gemini-wrap{display:none;align-items:center;gap:6px}
+.gemini-wrap.show{display:flex}
+.gemini-wrap input{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:6px 10px;border-radius:6px;font-size:12px;width:150px}
+
+::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:#30363d;border-radius:3px}
+::-webkit-scrollbar-thumb{background:#30363d;border-radius:4px}
 ::-webkit-scrollbar-thumb:hover{background:#484f58}
 </style>
 </head>
 <body>
 
 <div class="topbar">
-  <h1>⚡ AI RSS Node <span>READY</span></h1>
-  <select id="engine" onchange="onEngineChange()">
-    <option value="codex">Codex (ChatGPT Plus)</option>
-    <option value="gemini">Gemini API (無料)</option>
+  <h1>⚡ AI RSS Node <span id="badge">READY</span></h1>
+  <div class="tb-sep"></div>
+  <select id="engine" onchange="onEngineChange()" title="AIエンジン">
+    <option value="codex">codex</option>
+    <option value="gemini">gemini</option>
   </select>
+  <div class="gemini-wrap" id="geminiWrap">
+    <input type="password" id="geminiKey" placeholder="Gemini API Key" onchange="config.geminiApiKey=this.value;saveConfig()">
+    <select id="geminiModel" onchange="config.geminiModel=this.value;saveConfig()">
+      <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+      <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+      <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+    </select>
+  </div>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="addNode('feed')">📡 RSS</button>
+  <button class="tb-btn" onclick="addNode('filter')">🛠 Filter</button>
+  <button class="tb-btn" onclick="addNode('discord')">💬 Discord</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="exportConfig()">⬇ Export</button>
+  <button class="tb-btn" onclick="document.getElementById('importFile').click()">⬆ Import</button>
+  <button class="tb-btn" onclick="toggleFlow()">📊 Live Flow</button>
+  <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importConfig(event)">
   <button class="btn-run" id="btnRun" onclick="run()">▶ Run</button>
 </div>
 
-<div class="main">
-  <!-- Left: Genre List -->
-  <div class="panel-genres">
-    <h2>🗂 ジャンル</h2>
-    <div id="genreList"></div>
-    <button class="btn-add" onclick="addGenre()">＋ ジャンルを追加</button>
+<div class="stage">
+  <div id="viewport">
+    <div id="world">
+      <svg id="edgeSvg"></svg>
+      <div id="nodes"></div>
+    </div>
   </div>
 
-  <!-- Center: Selected Genre Settings -->
-  <div class="panel-center" id="centerPanel"></div>
+  <div class="zoom-ctl">
+    <button onclick="zoomBy(1.2)" title="拡大">＋</button>
+    <button onclick="zoomBy(1/1.2)" title="縮小">－</button>
+    <button onclick="resetView()" title="リセット">⤢</button>
+  </div>
 
-  <!-- Right: Results -->
-  <div class="panel-results">
-    <h2 id="resultsTitle">📋 Results</h2>
+  <div class="flow" id="flow">
+    <div class="flow-head">
+      <h2>📊 Live Flow</h2>
+      <button onclick="toggleFlow()">×</button>
+    </div>
     <div class="results-list" id="resultsList">
       <div style="text-align:center;padding:60px 20px;color:#484f58">
         <div style="font-size:32px;margin-bottom:12px">⚡</div>
-        <div>Run を押して情報収集を開始</div>
+        <div>Run を押すと結果がここに流れます</div>
       </div>
-    </div>
-    <div class="status-bar" id="statusBar">
-      <div class="spinner"></div>
-      <span id="statusText">ready</span>
     </div>
   </div>
 </div>
 
+<div class="statusbar" id="statusBar">
+  <div class="spinner"></div>
+  <span id="statusText">ready</span>
+</div>
+
 <script>
-let config = {};
-let selected = 0; // 選択中のジャンルindex
+let config = { nodes: [], edges: [], engine: "codex" };
+const view = { panX: 80, panY: 40, zoom: 1 };
+let nodeEls = {};        // id -> DOM element
+let saveTimer = null;
 
-function escapeHtml(s) {
-  return (s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
+function uid() { return "n" + Math.random().toString(36).slice(2, 9); }
+function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function nodeById(id){ return config.nodes.find(n=>n.id===id); }
 
-// --- 初期化 ---
+// ---------- 初期化 ----------
 async function init() {
   const res = await fetch("/api/config");
   config = await res.json();
-  if (!Array.isArray(config.genres)) config.genres = [];
+  if (!Array.isArray(config.nodes)) config.nodes = [];
+  if (!Array.isArray(config.edges)) config.edges = [];
   document.getElementById("engine").value = config.engine || "codex";
-  selected = config.genres.length ? 0 : -1;
-  renderAll();
+  document.getElementById("geminiKey").value = config.geminiApiKey || "";
+  document.getElementById("geminiModel").value = config.geminiModel || "gemini-2.5-flash";
+  onEngineChange(true);
+  applyView();
+  renderNodes();
 }
 
-function renderAll() {
-  renderGenres();
-  renderCenter();
+// ---------- ビュー(パン/ズーム) ----------
+function applyView(){
+  document.getElementById("world").style.transform =
+    `translate(${view.panX}px,${view.panY}px) scale(${view.zoom})`;
+}
+function zoomBy(f){
+  const vp = document.getElementById("viewport").getBoundingClientRect();
+  const cx = vp.width/2, cy = vp.height/2;
+  const wx = (cx - view.panX)/view.zoom, wy = (cy - view.panY)/view.zoom;
+  view.zoom = Math.min(2, Math.max(0.3, view.zoom*f));
+  view.panX = cx - wx*view.zoom; view.panY = cy - wy*view.zoom;
+  applyView();
+}
+function resetView(){ view.panX=80; view.panY=40; view.zoom=1; applyView(); }
+
+// ---------- ノード描画 ----------
+function renderNodes(){
+  const layer = document.getElementById("nodes");
+  layer.innerHTML = "";
+  nodeEls = {};
+  for (const n of config.nodes){
+    const el = document.createElement("div");
+    el.className = `node ${n.type}` + (n.enabled===false?" off":"");
+    el.style.left = n.x + "px";
+    el.style.top = n.y + "px";
+    el.dataset.id = n.id;
+    el.innerHTML = nodeInner(n);
+    layer.appendChild(el);
+    nodeEls[n.id] = el;
+  }
+  drawEdges();
 }
 
-// --- ジャンル一覧（左パネル） ---
-function renderGenres() {
-  const list = document.getElementById("genreList");
-  list.innerHTML = "";
-  config.genres.forEach((g, i) => {
-    const feedCount = (g.feeds || []).filter((f) => f.enabled !== false).length;
-    const card = document.createElement("div");
-    card.className = "genre-card" + (i === selected ? " active" : "") + (g.enabled === false ? " disabled" : "");
-    card.onclick = (e) => { if (!e.target.dataset.act) selectGenre(i); };
-    card.innerHTML = `
-      <div class="genre-dot"></div>
-      <div style="flex:1;min-width:0">
-        <strong>${escapeHtml(g.name) || "（無名のジャンル）"}</strong>
-        <div class="genre-meta">${feedCount} feeds</div>
-      </div>
-      <button class="genre-toggle" data-act="1" onclick="toggleGenre(${i})" title="有効/無効">${g.enabled === false ? "○" : "●"}</button>
-      <button class="genre-delete" data-act="1" onclick="deleteGenre(${i})" title="削除">✕</button>
-    `;
-    list.appendChild(card);
+function nodeInner(n){
+  const icon = n.type==="feed"?"📡":n.type==="filter"?"🛠":"💬";
+  let body = "";
+  if (n.type==="feed"){
+    body = `
+      <div class="fld"><label>Name</label><input data-f="name" value="${esc(n.name)}"></div>
+      <div class="fld"><label>Feed URL</label><input data-f="url" value="${esc(n.url)}" placeholder="https://..."></div>
+      <div class="fld"><label>Limit</label><input data-f="limit" type="number" min="1" max="50" value="${n.limit||5}"></div>`;
+  } else if (n.type==="filter"){
+    body = `
+      <div class="fld"><label>Name</label><input data-f="name" value="${esc(n.name)}"></div>
+      <div class="fld"><label>Prompt</label><textarea data-f="prompt" placeholder="例: ARグラスに関連する話題のみ">${esc(n.prompt)}</textarea></div>
+      <div class="fld"><label>最新何件まで</label><input data-f="limit" type="number" min="1" max="200" value="${n.limit||20}"></div>`;
+  } else {
+    body = `
+      <div class="fld"><label>Name</label><input data-f="name" value="${esc(n.name)}"></div>
+      <div class="fld"><label>Channel (メモ)</label><input data-f="channel" value="${esc(n.channel)}" placeholder="news-ai"></div>
+      <div class="fld"><label>Webhook URL</label><input data-f="webhookUrl" type="password" value="${esc(n.webhookUrl)}" placeholder="https://discord.com/api/webhooks/..."></div>`;
+  }
+  return `
+    <div class="port in" data-port="in"></div>
+    <div class="node-head" data-head="1">
+      <span class="ico">${icon}</span>
+      <span class="ttl">${esc(n.name)||"(無題)"}</span>
+      <button data-toggle="1" title="有効/無効">${n.enabled===false?"○":"●"}</button>
+      <button data-del="1" title="削除">🗑</button>
+    </div>
+    <div class="node-body">${body}</div>
+    <div class="port out" data-port="out"></div>`;
+}
+
+// ---------- エッジ描画 ----------
+function portPos(id, which){
+  const n = nodeById(id); const el = nodeEls[id];
+  const w = el?el.offsetWidth:210, h = el?el.offsetHeight:90;
+  return which==="out" ? {x:n.x+w/2, y:n.y+h} : {x:n.x+w/2, y:n.y};
+}
+function bezier(a,b){
+  const dy = Math.max(40, Math.abs(b.y-a.y)/2);
+  return `M ${a.x} ${a.y} C ${a.x} ${a.y+dy}, ${b.x} ${b.y-dy}, ${b.x} ${b.y}`;
+}
+function drawEdges(){
+  const svg = document.getElementById("edgeSvg");
+  svg.innerHTML = "";
+  config.edges.forEach((e,i)=>{
+    if(!nodeById(e.from)||!nodeById(e.to)) return;
+    const p = document.createElementNS("http://www.w3.org/2000/svg","path");
+    p.setAttribute("class","edge");
+    p.setAttribute("d", bezier(portPos(e.from,"out"), portPos(e.to,"in")));
+    p.addEventListener("click",()=>{ config.edges.splice(i,1); drawEdges(); saveConfig(); });
+    svg.appendChild(p);
   });
 }
 
-// --- 選択中ジャンルの設定（中央パネル） ---
-function renderCenter() {
-  const panel = document.getElementById("centerPanel");
-  const engine = document.getElementById("engine").value;
-  const geminiCard = `
-    <div class="setting-card gemini-settings ${engine === "gemini" ? "show" : ""}" id="geminiSettings">
-      <h3>🔑 Gemini API 設定（全ジャンル共通）</h3>
-      <div class="feed-field">
-        <label>API Key</label>
-        <input type="password" id="geminiKey" placeholder="AIzaSy..." value="${escapeHtml(config.geminiApiKey)}" onchange="config.geminiApiKey=this.value;saveConfig()">
-      </div>
-      <div class="feed-field" style="margin-top:8px">
-        <label>モデル</label>
-        <select id="geminiModel" style="width:100%;background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:5px 8px;border-radius:4px;font-size:12px" onchange="config.geminiModel=this.value;saveConfig()">
-          <option value="gemini-2.5-flash">gemini-2.5-flash (推奨)</option>
-          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
-          <option value="gemini-3.5-flash">gemini-3.5-flash</option>
-        </select>
-      </div>
-    </div>`;
+// ---------- 操作: ノード追加/削除/更新 ----------
+function viewCenterWorld(){
+  const vp = document.getElementById("viewport").getBoundingClientRect();
+  return { x:(vp.width/2-view.panX)/view.zoom-105, y:(vp.height/2-view.panY)/view.zoom-40 };
+}
+function addNode(type){
+  const c = viewCenterWorld();
+  const n = { id:uid(), type, x:Math.round(c.x+(Math.random()*60-30)), y:Math.round(c.y+(Math.random()*60-30)), name:"", enabled:true };
+  if(type==="feed"){ n.url=""; n.limit=5; n.name="新しいフィード"; }
+  if(type==="filter"){ n.prompt=""; n.limit=20; n.name="新しいフィルター"; }
+  if(type==="discord"){ n.channel=""; n.webhookUrl=""; n.name="新しいDiscord"; }
+  config.nodes.push(n);
+  renderNodes(); saveConfig();
+}
+function deleteNode(id){
+  const n = nodeById(id);
+  if(!confirm(`「${n.name||"無題"}」を削除しますか？`)) return;
+  config.nodes = config.nodes.filter(x=>x.id!==id);
+  config.edges = config.edges.filter(e=>e.from!==id&&e.to!==id);
+  renderNodes(); saveConfig();
+}
+function toggleNode(id){
+  const n = nodeById(id); n.enabled = n.enabled===false;
+  renderNodes(); saveConfig();
+}
 
-  if (selected < 0 || !config.genres[selected]) {
-    panel.innerHTML = `<div class="empty-center">左の「＋ ジャンルを追加」から<br>最初のジャンルを作成してください</div>${geminiCard}`;
-    syncGeminiModel();
-    return;
+function onEngineChange(silent){
+  config.engine = document.getElementById("engine").value;
+  document.getElementById("geminiWrap").className = "gemini-wrap" + (config.engine==="gemini"?" show":"");
+  if(!silent) saveConfig();
+}
+
+// ---------- 設定保存(デバウンス) ----------
+function saveConfig(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async ()=>{
+    await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(config)});
+  },300);
+}
+
+// ---------- Export / Import ----------
+function exportConfig(){
+  const blob = new Blob([JSON.stringify(config,null,2)],{type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "rss-gui-config.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importConfig(ev){
+  const file = ev.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try{
+      const imported = JSON.parse(reader.result);
+      config = Object.assign({nodes:[],edges:[]}, imported);
+      await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(config)});
+      await init();
+      setStatus("インポートしました");
+    }catch(e){ alert("読み込みに失敗しました: "+e.message); }
+  };
+  reader.readAsText(file);
+  ev.target.value = "";
+}
+
+// ---------- ドラッグ操作(ノード移動 / 接続 / パン) ----------
+const vp = document.getElementById("viewport");
+let drag = null; // {mode, ...}
+
+function clientToWorld(cx,cy){
+  const r = vp.getBoundingClientRect();
+  return { x:(cx-r.left-view.panX)/view.zoom, y:(cy-r.top-view.panY)/view.zoom };
+}
+
+vp.addEventListener("mousedown",(e)=>{
+  const portEl = e.target.closest(".port");
+  const nodeEl = e.target.closest(".node");
+
+  // 1) ポートから接続を開始
+  if(portEl && nodeEl){
+    const id = nodeEl.dataset.id;
+    drag = { mode:"edge", from:id };
+    const svg = document.getElementById("edgeSvg");
+    const tmp = document.createElementNS("http://www.w3.org/2000/svg","path");
+    tmp.setAttribute("class","temp"); svg.appendChild(tmp);
+    drag.tmp = tmp;
+    e.preventDefault(); return;
   }
 
-  const g = config.genres[selected];
-  panel.innerHTML = `
-    <div class="setting-card">
-      <h3>🏷 ジャンル名</h3>
-      <input type="text" value="${escapeHtml(g.name)}" placeholder="例: AIニュース" onchange="updateGenre('name',this.value)">
-    </div>
-    <div class="setting-card">
-      <h3>🎯 トピックフィルター</h3>
-      <textarea placeholder="例: ARグラスに関連する話題のみを取り扱ってください。" onchange="updateGenre('topicFilter',this.value)">${escapeHtml(g.topicFilter)}</textarea>
-    </div>
-    <div class="setting-card">
-      <h3>💬 Discord Webhook</h3>
-      <input type="text" placeholder="https://discord.com/api/webhooks/..." value="${escapeHtml(g.discordWebhookUrl)}" onchange="updateGenre('discordWebhookUrl',this.value)">
-    </div>
-    <div class="setting-card">
-      <h3>📡 RSS フィード</h3>
-      <div id="feedList"></div>
-      <button class="btn-add" onclick="addFeed()">＋ フィードを追加</button>
-    </div>
-    ${geminiCard}
-  `;
-  renderFeeds();
-  syncGeminiModel();
-}
+  // 2) ヘッダーでノード移動
+  if(nodeEl && e.target.closest('[data-head]')){
+    const id = nodeEl.dataset.id; const n = nodeById(id);
+    const w = clientToWorld(e.clientX,e.clientY);
+    drag = { mode:"node", id, dx:w.x-n.x, dy:w.y-n.y };
+    document.querySelectorAll(".node").forEach(x=>x.classList.remove("sel"));
+    nodeEl.classList.add("sel");
+    e.preventDefault(); return;
+  }
 
-function syncGeminiModel() {
-  const sel = document.getElementById("geminiModel");
-  if (sel) sel.value = config.geminiModel || "gemini-2.5-flash";
-}
+  // 3) 背景でパン
+  if(!nodeEl){
+    drag = { mode:"pan", sx:e.clientX, sy:e.clientY, px:view.panX, py:view.panY };
+    vp.classList.add("panning");
+  }
+});
 
-// --- フィード描画（選択中ジャンル内） ---
-function renderFeeds() {
-  const list = document.getElementById("feedList");
-  if (!list) return;
-  const g = config.genres[selected];
-  list.innerHTML = "";
-  (g.feeds || []).forEach((feed, i) => {
-    const card = document.createElement("div");
-    card.className = "feed-card" + (feed.enabled === false ? " disabled" : "");
-    card.innerHTML = `
-      <div class="feed-header">
-        <div class="feed-dot"></div>
-        <strong>${escapeHtml(feed.name) || "新しいフィード"}</strong>
-        <button class="feed-toggle" onclick="toggleFeed(${i})" title="有効/無効">${feed.enabled === false ? "○" : "●"}</button>
-        <button class="feed-delete" onclick="deleteFeed(${i})" title="削除">✕</button>
-      </div>
-      <div class="feed-field"><label>Name</label><input value="${escapeHtml(feed.name)}" onchange="updateFeed(${i},'name',this.value)"></div>
-      <div class="feed-field"><label>Feed URL</label><input value="${escapeHtml(feed.url)}" onchange="updateFeed(${i},'url',this.value)"></div>
-      <div class="feed-field"><label>Limit</label><input type="number" value="${feed.limit || 5}" min="1" max="50" onchange="updateFeed(${i},'limit',+this.value)"></div>
-    `;
-    list.appendChild(card);
-  });
-}
+window.addEventListener("mousemove",(e)=>{
+  if(!drag) return;
+  if(drag.mode==="pan"){
+    view.panX = drag.px + (e.clientX-drag.sx);
+    view.panY = drag.py + (e.clientY-drag.sy);
+    applyView();
+  } else if(drag.mode==="node"){
+    const w = clientToWorld(e.clientX,e.clientY);
+    const n = nodeById(drag.id);
+    n.x = Math.round(w.x-drag.dx); n.y = Math.round(w.y-drag.dy);
+    nodeEls[drag.id].style.left = n.x+"px";
+    nodeEls[drag.id].style.top = n.y+"px";
+    drawEdges();
+  } else if(drag.mode==="edge"){
+    const w = clientToWorld(e.clientX,e.clientY);
+    drag.tmp.setAttribute("d", bezier(portPos(drag.from,"out"), {x:w.x,y:w.y}));
+  }
+});
 
-// --- ジャンル操作 ---
-function selectGenre(i) {
-  selected = i;
-  renderAll();
-}
-
-function addGenre() {
-  config.genres.push({ name: "新しいジャンル", enabled: true, topicFilter: "", discordWebhookUrl: "", feeds: [] });
-  selected = config.genres.length - 1;
-  renderAll();
-  saveConfig();
-}
-
-function deleteGenre(i) {
-  if (!confirm(`ジャンル「${config.genres[i].name || "無名"}」を削除しますか？`)) return;
-  config.genres.splice(i, 1);
-  if (selected >= config.genres.length) selected = config.genres.length - 1;
-  renderAll();
-  saveConfig();
-}
-
-function toggleGenre(i) {
-  config.genres[i].enabled = config.genres[i].enabled === false ? true : false;
-  renderGenres();
-  saveConfig();
-}
-
-function updateGenre(key, value) {
-  config.genres[selected][key] = value;
-  if (key === "name") renderGenres();
-  saveConfig();
-}
-
-// --- フィード操作（選択中ジャンル内） ---
-function addFeed() {
-  const g = config.genres[selected];
-  g.feeds = g.feeds || [];
-  g.feeds.push({ name: "", url: "", limit: 5, enabled: true });
-  renderFeeds();
-  renderGenres();
-  saveConfig();
-}
-
-function deleteFeed(i) {
-  config.genres[selected].feeds.splice(i, 1);
-  renderFeeds();
-  renderGenres();
-  saveConfig();
-}
-
-function toggleFeed(i) {
-  const f = config.genres[selected].feeds[i];
-  f.enabled = f.enabled === false ? true : false;
-  renderFeeds();
-  renderGenres();
-  saveConfig();
-}
-
-function updateFeed(i, key, value) {
-  config.genres[selected].feeds[i][key] = value;
-  if (key === "name") renderFeeds();
-  saveConfig();
-}
-
-function onEngineChange() {
-  config.engine = document.getElementById("engine").value;
-  const gs = document.getElementById("geminiSettings");
-  if (gs) gs.className = "setting-card gemini-settings" + (config.engine === "gemini" ? " show" : "");
-  saveConfig();
-}
-
-// --- 設定保存 ---
-async function saveConfig() {
-  await fetch("/api/config", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(config),
-  });
-}
-
-// --- 実行 ---
-async function run() {
-  await saveConfig();
-  const btn = document.getElementById("btnRun");
-  const badge = document.querySelector(".topbar h1 span");
-  btn.disabled = true;
-  btn.textContent = "⏳ 処理中...";
-  badge.textContent = "RUNNING";
-  badge.style.background = "#f0883e";
-
-  const statusBar = document.getElementById("statusBar");
-  statusBar.className = "status-bar running";
-  document.getElementById("resultsList").innerHTML = "";
-
-  let passedCount = 0;
-  let currentGenre = "";
-
-  const evtSource = new EventSource("/api/run");
-
-  evtSource.onmessage = (event) => {
-    const data = JSON.parse(event.data);
-
-    if (data.type === "status") {
-      document.getElementById("statusText").textContent = data.message;
+window.addEventListener("mouseup",(e)=>{
+  if(!drag) return;
+  if(drag.mode==="edge"){
+    drag.tmp.remove();
+    const targetNode = e.target.closest(".node");
+    if(targetNode && targetNode.dataset.id!==drag.from){
+      const to = targetNode.dataset.id;
+      const exists = config.edges.some(x=>x.from===drag.from&&x.to===to);
+      if(!exists){ config.edges.push({from:drag.from,to}); drawEdges(); saveConfig(); }
     }
+  } else if(drag.mode==="node"){
+    saveConfig();
+  }
+  vp.classList.remove("panning");
+  drag = null;
+});
 
-    if (data.type === "genre_start") {
-      currentGenre = data.genre;
-      addDivider(`🗂 ${data.genre}`);
+// ホイールズーム
+vp.addEventListener("wheel",(e)=>{
+  e.preventDefault();
+  const r = vp.getBoundingClientRect();
+  const mx=e.clientX-r.left, my=e.clientY-r.top;
+  const wx=(mx-view.panX)/view.zoom, wy=(my-view.panY)/view.zoom;
+  const f = e.deltaY<0?1.1:1/1.1;
+  view.zoom = Math.min(2,Math.max(0.3,view.zoom*f));
+  view.panX = mx-wx*view.zoom; view.panY = my-wy*view.zoom;
+  applyView();
+},{passive:false});
+
+// フィールド編集(イベント委譲) + ヘッダーのボタン
+document.getElementById("nodes").addEventListener("input",(e)=>{
+  const f = e.target.dataset.f; if(!f) return;
+  const id = e.target.closest(".node").dataset.id;
+  const n = nodeById(id);
+  n[f] = e.target.type==="number" ? +e.target.value : e.target.value;
+  if(f==="name") e.target.closest(".node").querySelector(".ttl").textContent = n.name||"(無題)";
+  saveConfig();
+});
+document.getElementById("nodes").addEventListener("click",(e)=>{
+  const nodeEl = e.target.closest(".node"); if(!nodeEl) return;
+  if(e.target.closest("[data-del]")) deleteNode(nodeEl.dataset.id);
+  else if(e.target.closest("[data-toggle]")) toggleNode(nodeEl.dataset.id);
+});
+
+// ---------- 実行(SSE) ----------
+function setStatus(t){ document.getElementById("statusText").textContent = t; }
+
+async function run(){
+  clearTimeout(saveTimer);
+  await fetch("/api/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(config)});
+  document.getElementById("flow").classList.add("open");
+  const btn=document.getElementById("btnRun"), badge=document.getElementById("badge");
+  btn.disabled=true; btn.textContent="⏳ 実行中...";
+  badge.textContent="RUNNING"; badge.style.background="#f0883e";
+  document.getElementById("statusBar").className="statusbar running";
+  document.getElementById("resultsList").innerHTML="";
+  let passed=0;
+  const ev = new EventSource("/api/run");
+  ev.onmessage=(m)=>{
+    const d=JSON.parse(m.data);
+    if(d.type==="status") setStatus(d.message);
+    if(d.type==="genre_start") addDivider(`🛠 ${d.genre}`);
+    if(d.type==="feed_done") addResult({badge:"info",title:`📡 ${d.name}`,detail:`${d.count} 件取得`,time:now()});
+    if(d.type==="feed_error") addResult({badge:"error",title:`📡 ${d.name}`,detail:d.error,time:now()});
+    if(d.type==="article"){
+      if(d.passed) passed++;
+      addResult({badge:d.passed?"passed":"rejected",title:d.title,link:d.link,source:d.feedName,detail:d.aiResult,time:d.timestamp});
+      setStatus(`[${d.genre}] ${d.index}/${d.total}`);
     }
-
-    if (data.type === "feed_done") {
-      addResult({ badge: "info", title: `📡 ${data.name}`, detail: `${data.count} 件取得`, time: new Date().toLocaleTimeString("ja-JP") });
-    }
-
-    if (data.type === "feed_error") {
-      addResult({ badge: "error", title: `📡 ${data.name}`, detail: data.error, time: new Date().toLocaleTimeString("ja-JP") });
-    }
-
-    if (data.type === "article") {
-      if (data.passed) passedCount++;
-      addResult({
-        badge: data.passed ? "passed" : "rejected",
-        title: data.title,
-        link: data.link,
-        source: data.feedName,
-        detail: data.aiResult,
-        time: data.timestamp,
-      });
-      document.getElementById("statusText").textContent = `[${data.genre}] 処理中... ${data.index}/${data.total}`;
-      document.getElementById("resultsTitle").textContent = `📋 Results (${passedCount} passed)`;
-    }
-
-    if (data.type === "article_error") {
-      addResult({ badge: "error", title: data.title, detail: data.error, time: new Date().toLocaleTimeString("ja-JP") });
-    }
-
-    if (data.type === "done") {
-      evtSource.close();
-      btn.disabled = false;
-      btn.textContent = "▶ Run";
-      badge.textContent = "DONE";
-      badge.style.background = "#238636";
-      statusBar.className = "status-bar";
-      document.getElementById("statusText").textContent = `完了 — ${data.passed}/${data.total} 件が PASSED`;
+    if(d.type==="article_error") addResult({badge:"error",title:d.title,detail:d.error,time:now()});
+    if(d.type==="done"){
+      ev.close(); btn.disabled=false; btn.textContent="▶ Run";
+      badge.textContent="DONE"; badge.style.background="#238636";
+      document.getElementById("statusBar").className="statusbar";
+      setStatus(`完了 — ${d.passed}/${d.total} 件が PASSED`);
     }
   };
-
-  evtSource.onerror = () => {
-    evtSource.close();
-    btn.disabled = false;
-    btn.textContent = "▶ Run";
-    badge.textContent = "ERROR";
-    badge.style.background = "#f85149";
-    statusBar.className = "status-bar";
+  ev.onerror=()=>{
+    ev.close(); btn.disabled=false; btn.textContent="▶ Run";
+    badge.textContent="ERROR"; badge.style.background="#f85149";
+    document.getElementById("statusBar").className="statusbar";
   };
 }
+function now(){ return new Date().toLocaleTimeString("ja-JP"); }
+function toggleFlow(){ document.getElementById("flow").classList.toggle("open"); }
 
-function addDivider(text) {
-  const list = document.getElementById("resultsList");
-  const div = document.createElement("div");
-  div.className = "genre-divider";
-  div.textContent = text;
-  list.appendChild(div);
-  list.scrollTop = list.scrollHeight;
+function addDivider(text){
+  const list=document.getElementById("resultsList");
+  const d=document.createElement("div"); d.className="genre-divider"; d.textContent=text;
+  list.appendChild(d); list.scrollTop=list.scrollHeight;
 }
-
-function addResult({ badge, title, link, source, detail, time }) {
-  const list = document.getElementById("resultsList");
-  const item = document.createElement("div");
-  item.className = "result-item";
-
-  const badgeClass = ["passed", "rejected", "info"].includes(badge) ? badge : "error";
-  const badgeText = badge === "passed" ? "PASSED" : badge === "rejected" ? "REJECTED" : badge === "info" ? "INFO" : "ERROR";
-
-  item.innerHTML = `
-    <div class="result-header">
-      <span class="badge ${badgeClass}">${badgeText}</span>
-      <span class="result-time">${time || ""}</span>
-    </div>
-    <div class="result-title">${link ? `<a href="${escapeHtml(link)}" target="_blank">${escapeHtml(title)}</a>` : escapeHtml(title)}</div>
-    ${source ? `<div class="result-source">📌 ${escapeHtml(source)}</div>` : ""}
-    ${detail ? `<div class="result-detail">${escapeHtml(detail)}</div>` : ""}
-  `;
-  list.appendChild(item);
-  list.scrollTop = list.scrollHeight;
+function addResult({badge,title,link,source,detail,time}){
+  const list=document.getElementById("resultsList");
+  const it=document.createElement("div"); it.className="result-item";
+  const bc=["passed","rejected","info"].includes(badge)?badge:"error";
+  const bt=badge==="passed"?"PASSED":badge==="rejected"?"REJECTED":badge==="info"?"INFO":"ERROR";
+  it.innerHTML=`
+    <div class="result-header"><span class="badge ${bc}">${bt}</span><span class="result-time">${time||""}</span></div>
+    <div class="result-title">${link?`<a href="${esc(link)}" target="_blank">${esc(title)}</a>`:esc(title)}</div>
+    ${source?`<div class="result-source">📌 ${esc(source)}</div>`:""}
+    ${detail?`<div class="result-detail">${esc(detail)}</div>`:""}`;
+  list.appendChild(it); list.scrollTop=list.scrollHeight;
 }
 
 init();

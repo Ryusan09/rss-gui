@@ -16,21 +16,23 @@ const CONFIG_PATH = join(__dirname, "config.json");
 const LOCAL_CONFIG_PATH = join(__dirname, "config.local.json");
 
 // ---------- デフォルト設定 ----------
+// ノードグラフ: feed / filter / discord の 3 種類のノードを edges で接続する。
+// 接続関係: feed ──▶ filter ──▶ discord
 const DEFAULT_CONFIG = {
   engine: "codex",
   geminiModel: "gemini-2.5-flash",
-  genres: [
-    {
-      id: "ai-news",
-      name: "AIニュース",
-      enabled: true,
-      topicFilter: "AI・人工知能に関連する技術的なニュース",
-      feeds: [
-        { name: "OpenAI Blog", url: "https://openai.com/blog/rss.xml", limit: 5, enabled: true },
-        { name: "Google AI Blog", url: "https://blog.google/technology/ai/rss/", limit: 5, enabled: true },
-        { name: "MIT Tech Review AI", url: "https://www.technologyreview.com/topic/artificial-intelligence/feed", limit: 5, enabled: true },
-      ],
-    },
+  nodes: [
+    { id: "feed-openai", type: "feed", x: 120, y: 60, name: "OpenAI Blog", url: "https://openai.com/blog/rss.xml", limit: 5, enabled: true },
+    { id: "feed-google", type: "feed", x: 340, y: 60, name: "Google AI Blog", url: "https://blog.google/technology/ai/rss/", limit: 5, enabled: true },
+    { id: "feed-mit", type: "feed", x: 560, y: 60, name: "MIT Tech Review AI", url: "https://www.technologyreview.com/topic/artificial-intelligence/feed", limit: 5, enabled: true },
+    { id: "filter-ai", type: "filter", x: 340, y: 300, name: "AIニュース", prompt: "AI・人工知能に関連する技術的なニュース", limit: 20, enabled: true },
+    { id: "discord-ai", type: "discord", x: 340, y: 540, name: "AIニュース", channel: "", enabled: true },
+  ],
+  edges: [
+    { from: "feed-openai", to: "filter-ai" },
+    { from: "feed-google", to: "filter-ai" },
+    { from: "feed-mit", to: "filter-ai" },
+    { from: "filter-ai", to: "discord-ai" },
   ],
 };
 
@@ -47,36 +49,64 @@ function readJSON(path, fallback) {
   return { ...fallback };
 }
 
-// 設定の正規化 + 旧フォーマット(topicFilter/feeds 直持ち)からの自動移行
+// 旧形式 (genres[] / topicFilter+feeds) を nodes+edges グラフへ変換
+function genresToGraph(genres, local) {
+  const nodes = [];
+  const edges = [];
+  if (!local.webhooks) local.webhooks = {};
+  let col = 0;
+  for (const g of genres) {
+    const baseX = 120 + col * 360;
+    const filterId = g.id || randomUUID();
+    nodes.push({ id: filterId, type: "filter", x: baseX, y: 300, name: g.name || "", prompt: g.topicFilter || "", limit: 20, enabled: g.enabled !== false });
+
+    (g.feeds || []).forEach((f, i) => {
+      const feedId = randomUUID();
+      nodes.push({ id: feedId, type: "feed", x: baseX - 110 + i * 120, y: 60, name: f.name || "", url: f.url || "", limit: f.limit || 5, enabled: f.enabled !== false });
+      edges.push({ from: feedId, to: filterId });
+    });
+
+    const hook = local.webhooks[g.id] || g.discordWebhookUrl || "";
+    if (hook) {
+      const dId = randomUUID();
+      nodes.push({ id: dId, type: "discord", x: baseX, y: 540, name: g.name || "", channel: "", enabled: true });
+      edges.push({ from: filterId, to: dId });
+      local.webhooks[dId] = hook;
+    }
+    col++;
+  }
+  return { nodes, edges };
+}
+
+// 設定の正規化 + 旧フォーマットからの自動移行
 function normalizeConfig(base, local) {
   const cfg = {
     engine: base.engine || "codex",
     geminiModel: base.geminiModel || "gemini-2.5-flash",
-    genres: Array.isArray(base.genres) ? base.genres : [],
+    nodes: [],
+    edges: [],
   };
 
-  // 旧形式 (genres が無く feeds/topicFilter を直持ち) を 1 ジャンルに移行
-  if (cfg.genres.length === 0 && (base.feeds || base.topicFilter)) {
-    cfg.genres = [
-      {
-        id: "default",
-        name: "デフォルト",
-        enabled: true,
-        topicFilter: base.topicFilter || "",
-        feeds: base.feeds || [],
-      },
-    ];
+  if (Array.isArray(base.nodes)) {
+    cfg.nodes = base.nodes;
+    cfg.edges = Array.isArray(base.edges) ? base.edges : [];
+  } else {
+    // 旧形式 (genres[] もしくは topicFilter+feeds) から移行
+    let genres = Array.isArray(base.genres) ? base.genres : null;
+    if (!genres && (base.feeds || base.topicFilter)) {
+      genres = [{ id: "default", name: "デフォルト", topicFilter: base.topicFilter || "", feeds: base.feeds || [], discordWebhookUrl: local.discordWebhookUrl || "" }];
+    }
+    const graph = genresToGraph(genres || [], local);
+    cfg.nodes = graph.nodes;
+    cfg.edges = graph.edges;
   }
 
-  // 各ジャンルの id を保証し、Webhook(シークレット)を注入
+  // id 保証 + Webhook(シークレット)を discord ノードへ注入
   const webhooks = local.webhooks || {};
-  let legacyWebhook = local.discordWebhookUrl; // 旧 local 形式の単一 Webhook
-  for (const genre of cfg.genres) {
-    if (!genre.id) genre.id = randomUUID();
-    if (genre.enabled === undefined) genre.enabled = true;
-    if (!Array.isArray(genre.feeds)) genre.feeds = [];
-    genre.discordWebhookUrl = webhooks[genre.id] || legacyWebhook || "";
-    legacyWebhook = undefined; // 最初の 1 ジャンルにのみ割り当て
+  for (const n of cfg.nodes) {
+    if (!n.id) n.id = randomUUID();
+    if (n.enabled === undefined) n.enabled = true;
+    if (n.type === "discord") n.webhookUrl = webhooks[n.id] || "";
   }
 
   cfg.geminiApiKey = local.geminiApiKey || "";
@@ -94,25 +124,39 @@ function saveConfig(config) {
   const main = {
     engine: config.engine || "codex",
     geminiModel: config.geminiModel || "gemini-2.5-flash",
-    genres: [],
+    nodes: [],
+    edges: [],
   };
   const local = { geminiApiKey: config.geminiApiKey || "", webhooks: {} };
 
-  for (const genre of config.genres || []) {
-    const id = genre.id || randomUUID();
-    main.genres.push({
+  const validIds = new Set();
+  for (const n of config.nodes || []) {
+    const id = n.id || randomUUID();
+    validIds.add(id);
+    const node = {
       id,
-      name: genre.name || "",
-      enabled: genre.enabled !== false,
-      topicFilter: genre.topicFilter || "",
-      feeds: (genre.feeds || []).map((f) => ({
-        name: f.name || "",
-        url: f.url || "",
-        limit: f.limit || 5,
-        enabled: f.enabled !== false,
-      })),
-    });
-    local.webhooks[id] = genre.discordWebhookUrl || "";
+      type: n.type,
+      x: Math.round(n.x || 0),
+      y: Math.round(n.y || 0),
+      name: n.name || "",
+      enabled: n.enabled !== false,
+    };
+    if (n.type === "feed") {
+      node.url = n.url || "";
+      node.limit = n.limit || 5;
+    } else if (n.type === "filter") {
+      node.prompt = n.prompt || "";
+      node.limit = n.limit || 20;
+    } else if (n.type === "discord") {
+      node.channel = n.channel || "";
+      local.webhooks[id] = n.webhookUrl || "";
+    }
+    main.nodes.push(node);
+  }
+
+  // 実在するノード間のエッジのみ保持
+  for (const e of config.edges || []) {
+    if (validIds.has(e.from) && validIds.has(e.to)) main.edges.push({ from: e.from, to: e.to });
   }
 
   writeFileSync(CONFIG_PATH, JSON.stringify(main, null, 2));
@@ -172,22 +216,35 @@ app.get("/api/run", async (req, res) => {
   }
 
   const parser = new Parser();
-  const enabledGenres = (config.genres || []).filter((g) => g.enabled !== false);
+  const nodes = config.nodes || [];
+  const edges = config.edges || [];
+  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
 
-  send({ type: "status", message: `${enabledGenres.length} 個のジャンルを処理します...` });
+  // ノードに接続された相手ノードを取得（向きは問わない）
+  const neighbors = (id) =>
+    edges
+      .filter((e) => e.from === id || e.to === id)
+      .map((e) => byId[e.from === id ? e.to : e.from])
+      .filter(Boolean);
+
+  const filters = nodes.filter((n) => n.type === "filter" && n.enabled !== false);
+  send({ type: "status", message: `${filters.length} 個のフィルターを処理します...` });
 
   let grandPassed = 0;
   let grandTotal = 0;
 
-  for (const genre of enabledGenres) {
-    send({ type: "genre_start", genre: genre.name });
+  for (const filter of filters) {
+    const connected = neighbors(filter.id);
+    const feeds = connected.filter((n) => n.type === "feed" && n.enabled !== false);
+    const discords = connected.filter((n) => n.type === "discord" && n.enabled !== false && n.webhookUrl);
 
-    // 1. フィード取得
-    const enabledFeeds = (genre.feeds || []).filter((f) => f.enabled !== false);
-    send({ type: "status", message: `[${genre.name}] ${enabledFeeds.length} 個のフィードを取得中...` });
+    send({ type: "genre_start", genre: filter.name });
 
-    const allArticles = [];
-    for (const feed of enabledFeeds) {
+    // 1. 接続されたフィードを取得
+    send({ type: "status", message: `[${filter.name}] ${feeds.length} 個のフィードを取得中...` });
+
+    let allArticles = [];
+    for (const feed of feeds) {
       try {
         const result = await parser.parseURL(feed.url);
         const articles = result.items.slice(0, feed.limit || 5);
@@ -199,13 +256,18 @@ app.get("/api/run", async (req, res) => {
             feedName: feed.name,
           });
         }
-        send({ type: "feed_done", genre: genre.name, name: feed.name, count: articles.length });
+        send({ type: "feed_done", genre: filter.name, name: feed.name, count: articles.length });
       } catch (err) {
-        send({ type: "feed_error", genre: genre.name, name: feed.name, error: err.message });
+        send({ type: "feed_error", genre: filter.name, name: feed.name, error: err.message });
       }
     }
 
-    send({ type: "status", message: `[${genre.name}] 合計 ${allArticles.length} 件をAIで処理中...` });
+    // フィルター側の上限で総件数をキャップ
+    if (filter.limit && allArticles.length > filter.limit) {
+      allArticles = allArticles.slice(0, filter.limit);
+    }
+
+    send({ type: "status", message: `[${filter.name}] 合計 ${allArticles.length} 件をAIで処理中...` });
 
     // 2. 各記事をAI処理
     const passedArticles = [];
@@ -221,7 +283,7 @@ app.get("/api/run", async (req, res) => {
 判定: PASSED または REJECTED
 理由: 1行で簡潔に
 要約: 日本語で2〜3行の要約（英語の記事は翻訳して要約）
-判定基準: 「${genre.topicFilter}」に関連する場合は PASSED、関連しない場合は REJECTED`;
+判定基準: 「${filter.prompt}」に関連する場合は PASSED、関連しない場合は REJECTED`;
 
         const result = await callLLM(prompt, config);
         const passed = result.includes("PASSED");
@@ -230,7 +292,7 @@ app.get("/api/run", async (req, res) => {
 
         send({
           type: "article",
-          genre: genre.name,
+          genre: filter.name,
           index: i + 1,
           total: allArticles.length,
           title: article.title,
@@ -247,43 +309,45 @@ app.get("/api/run", async (req, res) => {
 
         await new Promise((r) => setTimeout(r, config.engine === "codex" ? 2000 : 5000));
       } catch (err) {
-        send({ type: "article_error", genre: genre.name, title: article.title, error: err.message });
+        send({ type: "article_error", genre: filter.name, title: article.title, error: err.message });
       }
     }
 
-    // 3. Discordに投稿（ジャンルごとの Webhook へ）
-    if (genre.discordWebhookUrl && passedArticles.length > 0) {
-      send({ type: "status", message: `[${genre.name}] ${passedArticles.length} 件をDiscordに投稿中...` });
+    // 3. 接続された各 Discord ノードへ投稿
+    if (discords.length && passedArticles.length > 0) {
+      send({ type: "status", message: `[${filter.name}] ${passedArticles.length} 件をDiscordに投稿中...` });
 
-      try {
-        await fetch(genre.discordWebhookUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            content:
-              `📰 **${genre.name}** (${new Date().toLocaleDateString("ja-JP")})\n` +
-              `${passedArticles.length} 件の関連記事が見つかりました`,
-          }),
-        });
-
-        for (const article of passedArticles) {
-          await new Promise((r) => setTimeout(r, 500));
-          await fetch(genre.discordWebhookUrl, {
+      for (const discord of discords) {
+        try {
+          await fetch(discord.webhookUrl, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               content:
-                `**${article.title}**\n🔗 ${article.link}\n📌 ${article.feedName}\n\n${article.aiResult}`.slice(0, 2000),
+                `📰 **${filter.name}** (${new Date().toLocaleDateString("ja-JP")})\n` +
+                `${passedArticles.length} 件の関連記事が見つかりました`,
             }),
           });
+
+          for (const article of passedArticles) {
+            await new Promise((r) => setTimeout(r, 500));
+            await fetch(discord.webhookUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                content:
+                  `**${article.title}**\n🔗 ${article.link}\n📌 ${article.feedName}\n\n${article.aiResult}`.slice(0, 2000),
+              }),
+            });
+          }
+          send({ type: "status", message: `[${filter.name}] ✅ Discord投稿完了！` });
+        } catch (err) {
+          send({ type: "status", message: `[${filter.name}] ⚠️ Discord投稿エラー: ${err.message}` });
         }
-        send({ type: "status", message: `[${genre.name}] ✅ Discord投稿完了！` });
-      } catch (err) {
-        send({ type: "status", message: `[${genre.name}] ⚠️ Discord投稿エラー: ${err.message}` });
       }
     }
 
-    send({ type: "genre_done", genre: genre.name, passed: passedArticles.length, total: allArticles.length });
+    send({ type: "genre_done", genre: filter.name, passed: passedArticles.length, total: allArticles.length });
   }
 
   send({ type: "done", passed: grandPassed, total: grandTotal });
