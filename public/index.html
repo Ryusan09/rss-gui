@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI RSS Node</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0d1117;color:#c9d1d9;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+
+/* --- Top Bar --- */
+.topbar{display:flex;align-items:center;gap:16px;padding:10px 20px;background:#161b22;border-bottom:1px solid #30363d}
+.topbar h1{font-size:16px;font-weight:600;color:#58a6ff;display:flex;align-items:center;gap:8px}
+.topbar h1 span{background:#238636;color:#fff;font-size:10px;padding:2px 8px;border-radius:10px}
+.topbar select,.topbar input{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:6px 10px;border-radius:6px;font-size:13px}
+.topbar select{cursor:pointer}
+.btn-run{background:#238636;color:#fff;border:none;padding:8px 24px;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;margin-left:auto;transition:background .2s}
+.btn-run:hover{background:#2ea043}
+.btn-run:disabled{background:#21262d;color:#484f58;cursor:not-allowed}
+
+/* --- Main Layout --- */
+.main{display:flex;flex:1;overflow:hidden}
+
+/* --- Left Panel: Feeds --- */
+.panel-feeds{width:340px;padding:16px;overflow-y:auto;border-right:1px solid #30363d}
+.panel-feeds h2{font-size:13px;color:#8b949e;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px}
+.feed-card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:14px;margin-bottom:10px;position:relative}
+.feed-card.disabled{opacity:.45}
+.feed-header{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.feed-dot{width:8px;height:8px;border-radius:50%;background:#3fb950;flex-shrink:0}
+.feed-card.disabled .feed-dot{background:#484f58}
+.feed-header strong{font-size:13px;flex:1;color:#58a6ff}
+.feed-toggle{cursor:pointer;background:none;border:none;color:#8b949e;font-size:16px}
+.feed-delete{cursor:pointer;background:none;border:none;color:#f85149;font-size:14px;padding:2px 6px;border-radius:4px}
+.feed-delete:hover{background:rgba(248,81,73,.15)}
+.feed-field{margin-bottom:6px}
+.feed-field label{display:block;font-size:11px;color:#8b949e;margin-bottom:2px}
+.feed-field input{width:100%;background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:5px 8px;border-radius:4px;font-size:12px}
+.feed-field input:focus{border-color:#58a6ff;outline:none}
+.btn-add{width:100%;padding:10px;background:transparent;border:1px dashed #30363d;color:#8b949e;border-radius:8px;cursor:pointer;font-size:13px;transition:border-color .2s}
+.btn-add:hover{border-color:#58a6ff;color:#58a6ff}
+
+/* --- Center Panel: Settings --- */
+.panel-center{flex:1;padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.setting-card{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:16px}
+.setting-card h3{font-size:13px;color:#f0883e;margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.setting-card textarea,.setting-card input{width:100%;background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:8px 10px;border-radius:6px;font-size:13px;font-family:inherit;resize:vertical}
+.setting-card textarea:focus,.setting-card input:focus{border-color:#58a6ff;outline:none}
+.setting-card textarea{min-height:60px}
+.gemini-settings{display:none;margin-top:10px}
+.gemini-settings.show{display:block}
+
+/* --- Right Panel: Results --- */
+.panel-results{width:420px;border-left:1px solid #30363d;display:flex;flex-direction:column}
+.panel-results h2{font-size:13px;color:#8b949e;text-transform:uppercase;letter-spacing:1px;padding:16px 16px 12px}
+.results-list{flex:1;overflow-y:auto;padding:0 12px 12px}
+.result-item{background:#161b22;border:1px solid #30363d;border-radius:8px;padding:12px;margin-bottom:8px}
+.result-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:4px}
+.badge.passed{background:rgba(63,185,80,.15);color:#3fb950}
+.badge.rejected{background:rgba(248,81,73,.15);color:#f85149}
+.badge.error{background:rgba(210,153,34,.15);color:#d29922}
+.result-time{font-size:11px;color:#484f58}
+.result-title{font-size:13px;color:#58a6ff;font-weight:500;margin-bottom:4px}
+.result-title a{color:inherit;text-decoration:none}
+.result-title a:hover{text-decoration:underline}
+.result-source{font-size:11px;color:#8b949e;margin-bottom:6px}
+.result-detail{font-size:12px;color:#8b949e;line-height:1.5;white-space:pre-wrap;max-height:100px;overflow-y:auto}
+.status-bar{padding:10px 16px;border-top:1px solid #30363d;font-size:12px;color:#8b949e;display:flex;align-items:center;gap:8px}
+.status-bar .spinner{width:14px;height:14px;border:2px solid #30363d;border-top-color:#58a6ff;border-radius:50%;animation:spin 1s linear infinite;display:none}
+.status-bar.running .spinner{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* --- Scrollbar --- */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#30363d;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#484f58}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>⚡ AI RSS Node <span>READY</span></h1>
+  <select id="engine" onchange="toggleGemini()">
+    <option value="codex">Codex (ChatGPT Plus)</option>
+    <option value="gemini">Gemini API (無料)</option>
+  </select>
+  <button class="btn-run" id="btnRun" onclick="run()">▶ Run</button>
+</div>
+
+<div class="main">
+  <!-- Left: Feed List -->
+  <div class="panel-feeds">
+    <h2>📡 RSS Feeds</h2>
+    <div id="feedList"></div>
+    <button class="btn-add" onclick="addFeed()">＋ フィードを追加</button>
+  </div>
+
+  <!-- Center: Settings -->
+  <div class="panel-center">
+    <div class="setting-card">
+      <h3>🎯 トピックフィルター</h3>
+      <textarea id="topicFilter" placeholder="例: ARグラスに関連する話題のみを取り扱ってください。"></textarea>
+    </div>
+
+    <div class="setting-card">
+      <h3>💬 Discord Webhook</h3>
+      <input type="text" id="discordUrl" placeholder="https://discord.com/api/webhooks/...">
+    </div>
+
+    <div class="setting-card gemini-settings" id="geminiSettings">
+      <h3>🔑 Gemini API 設定</h3>
+      <div class="feed-field">
+        <label>API Key</label>
+        <input type="password" id="geminiKey" placeholder="AIzaSy...">
+      </div>
+      <div class="feed-field" style="margin-top:8px">
+        <label>モデル</label>
+        <select id="geminiModel" style="width:100%;background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:5px 8px;border-radius:4px;font-size:12px">
+          <option value="gemini-2.5-flash">gemini-2.5-flash (推奨)</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+          <option value="gemini-3.5-flash">gemini-3.5-flash</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Results -->
+  <div class="panel-results">
+    <h2 id="resultsTitle">📋 Results</h2>
+    <div class="results-list" id="resultsList">
+      <div style="text-align:center;padding:60px 20px;color:#484f58">
+        <div style="font-size:32px;margin-bottom:12px">⚡</div>
+        <div>Run を押して情報収集を開始</div>
+      </div>
+    </div>
+    <div class="status-bar" id="statusBar">
+      <div class="spinner"></div>
+      <span id="statusText">ready</span>
+    </div>
+  </div>
+</div>
+
+<script>
+let config = {};
+
+// --- 初期化 ---
+async function init() {
+  const res = await fetch("/api/config");
+  config = await res.json();
+  document.getElementById("engine").value = config.engine || "codex";
+  document.getElementById("topicFilter").value = config.topicFilter || "";
+  document.getElementById("discordUrl").value = config.discordWebhookUrl || "";
+  document.getElementById("geminiKey").value = config.geminiApiKey || "";
+  document.getElementById("geminiModel").value = config.geminiModel || "gemini-2.5-flash";
+  renderFeeds();
+  toggleGemini();
+}
+
+// --- フィード描画 ---
+function renderFeeds() {
+  const list = document.getElementById("feedList");
+  list.innerHTML = "";
+  (config.feeds || []).forEach((feed, i) => {
+    const card = document.createElement("div");
+    card.className = "feed-card" + (feed.enabled === false ? " disabled" : "");
+    card.innerHTML = `
+      <div class="feed-header">
+        <div class="feed-dot"></div>
+        <strong>${feed.name || "新しいフィード"}</strong>
+        <button class="feed-toggle" onclick="toggleFeed(${i})" title="有効/無効">${feed.enabled === false ? "○" : "●"}</button>
+        <button class="feed-delete" onclick="deleteFeed(${i})" title="削除">✕</button>
+      </div>
+      <div class="feed-field"><label>Name</label><input value="${feed.name || ""}" onchange="updateFeed(${i},'name',this.value)"></div>
+      <div class="feed-field"><label>Feed URL</label><input value="${feed.url || ""}" onchange="updateFeed(${i},'url',this.value)"></div>
+      <div class="feed-field"><label>Limit</label><input type="number" value="${feed.limit || 5}" min="1" max="50" onchange="updateFeed(${i},'limit',+this.value)"></div>
+    `;
+    list.appendChild(card);
+  });
+}
+
+function addFeed() {
+  config.feeds = config.feeds || [];
+  config.feeds.push({ name: "", url: "", limit: 5, enabled: true });
+  renderFeeds();
+  saveConfig();
+}
+
+function deleteFeed(i) {
+  config.feeds.splice(i, 1);
+  renderFeeds();
+  saveConfig();
+}
+
+function toggleFeed(i) {
+  config.feeds[i].enabled = config.feeds[i].enabled === false ? true : false;
+  renderFeeds();
+  saveConfig();
+}
+
+function updateFeed(i, key, value) {
+  config.feeds[i][key] = value;
+  saveConfig();
+}
+
+function toggleGemini() {
+  const engine = document.getElementById("engine").value;
+  document.getElementById("geminiSettings").className =
+    "setting-card gemini-settings" + (engine === "gemini" ? " show" : "");
+  config.engine = engine;
+  saveConfig();
+}
+
+// --- 設定保存 ---
+async function saveConfig() {
+  config.topicFilter = document.getElementById("topicFilter").value;
+  config.discordWebhookUrl = document.getElementById("discordUrl").value;
+  config.geminiApiKey = document.getElementById("geminiKey").value;
+  config.geminiModel = document.getElementById("geminiModel").value;
+  config.engine = document.getElementById("engine").value;
+  await fetch("/api/config", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(config),
+  });
+}
+
+// --- 実行 ---
+async function run() {
+  await saveConfig();
+  const btn = document.getElementById("btnRun");
+  const badge = document.querySelector(".topbar h1 span");
+  btn.disabled = true;
+  btn.textContent = "⏳ 処理中...";
+  badge.textContent = "RUNNING";
+  badge.style.background = "#f0883e";
+
+  const statusBar = document.getElementById("statusBar");
+  statusBar.className = "status-bar running";
+  document.getElementById("resultsList").innerHTML = "";
+
+  let passedCount = 0;
+  let totalCount = 0;
+
+  const evtSource = new EventSource("/api/run");
+
+  evtSource.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+
+    if (data.type === "status") {
+      document.getElementById("statusText").textContent = data.message;
+    }
+
+    if (data.type === "feed_done") {
+      addResult({
+        badge: "info",
+        title: `📡 ${data.name}`,
+        detail: `${data.count} 件取得`,
+        time: new Date().toLocaleTimeString("ja-JP"),
+      });
+    }
+
+    if (data.type === "article") {
+      totalCount = data.total;
+      if (data.passed) passedCount++;
+      addResult({
+        badge: data.passed ? "passed" : "rejected",
+        title: data.title,
+        link: data.link,
+        source: data.feedName,
+        detail: data.aiResult,
+        time: data.timestamp,
+      });
+      document.getElementById("statusText").textContent =
+        `処理中... ${data.index}/${data.total}`;
+      document.getElementById("resultsTitle").textContent =
+        `📋 Results (${passedCount} passed / ${data.index} processed)`;
+    }
+
+    if (data.type === "article_error") {
+      addResult({
+        badge: "error",
+        title: data.title,
+        detail: data.error,
+        time: new Date().toLocaleTimeString("ja-JP"),
+      });
+    }
+
+    if (data.type === "done") {
+      evtSource.close();
+      btn.disabled = false;
+      btn.textContent = "▶ Run";
+      badge.textContent = "DONE";
+      badge.style.background = "#238636";
+      statusBar.className = "status-bar";
+      document.getElementById("statusText").textContent =
+        `完了 — ${data.passed}/${data.total} 件が PASSED`;
+    }
+  };
+
+  evtSource.onerror = () => {
+    evtSource.close();
+    btn.disabled = false;
+    btn.textContent = "▶ Run";
+    badge.textContent = "ERROR";
+    badge.style.background = "#f85149";
+    statusBar.className = "status-bar";
+  };
+}
+
+function addResult({ badge, title, link, source, detail, time }) {
+  const list = document.getElementById("resultsList");
+  const item = document.createElement("div");
+  item.className = "result-item";
+
+  let badgeClass = badge === "passed" ? "passed" : badge === "rejected" ? "rejected" : "error";
+  let badgeText = badge === "passed" ? "PASSED" : badge === "rejected" ? "REJECTED" : badge === "info" ? "INFO" : "ERROR";
+
+  item.innerHTML = `
+    <div class="result-header">
+      <span class="badge ${badgeClass}">${badgeText}</span>
+      <span class="result-time">${time || ""}</span>
+    </div>
+    <div class="result-title">${link ? `<a href="${link}" target="_blank">${title}</a>` : title}</div>
+    ${source ? `<div class="result-source">📌 ${source}</div>` : ""}
+    ${detail ? `<div class="result-detail">${detail}</div>` : ""}
+  `;
+  list.appendChild(item);
+  list.scrollTop = list.scrollHeight;
+}
+
+// フォーカスが外れたら自動保存
+document.querySelectorAll("#topicFilter, #discordUrl, #geminiKey").forEach((el) => {
+  el.addEventListener("blur", saveConfig);
+});
+
+init();
+</script>
+</body>
+</html>
