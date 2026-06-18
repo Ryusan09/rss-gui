@@ -200,6 +200,54 @@ async function callLLM(prompt, config) {
   return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
 }
 
+// ---------- Discord 整形用ヘルパー ----------
+// RSS アイテムからサムネイル画像 URL を抽出
+function extractImage(item) {
+  const enc = item.enclosure;
+  if (enc && enc.url && (!enc.type || enc.type.startsWith("image"))) return enc.url;
+  for (const key of ["media:content", "media:thumbnail"]) {
+    const m = item[key];
+    if (m) {
+      const c = Array.isArray(m) ? m[0] : m;
+      if (c && c["$"] && c["$"].url) return c["$"].url;
+    }
+  }
+  const html = item["content:encoded"] || item.content || "";
+  const match = /<img[^>]+src=["']([^"']+)["']/i.exec(html);
+  return match ? match[1] : "";
+}
+
+// 記事公開日時を JST の "MM/DD HH:mm" 形式に
+function formatJST(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  return d.toLocaleString("ja-JP", {
+    timeZone: "Asia/Tokyo",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function domainOf(link) {
+  try {
+    return new URL(link).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+// AI 出力から要約の箇条書きだけを取り出す
+function extractSummary(aiResult) {
+  const lines = (aiResult || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const bullets = lines.filter((l) => /^[-•*・]/.test(l)).map((l) => "• " + l.replace(/^[-•*・]\s*/, ""));
+  if (bullets.length) return bullets.join("\n");
+  // 箇条書きが無ければ 判定/理由/要約 ラベル行を除いて返す
+  return lines.filter((l) => !/^(判定|理由|要約)[:：]/.test(l)).join("\n");
+}
+
 // ---------- API: 実行（SSE でリアルタイム配信） ----------
 app.get("/api/run", async (req, res) => {
   const config = loadConfig();
@@ -254,6 +302,8 @@ app.get("/api/run", async (req, res) => {
             link: a.link,
             content: a.contentSnippet || a.content || "",
             feedName: feed.name,
+            isoDate: a.isoDate || a.pubDate || "",
+            image: extractImage(a),
           });
         }
         send({ type: "feed_done", genre: filter.name, name: feed.name, count: articles.length });
@@ -281,8 +331,8 @@ app.get("/api/run", async (req, res) => {
 【ソース】${article.feedName}
 以下のフォーマットで回答してください:
 判定: PASSED または REJECTED
-理由: 1行で簡潔に
-要約: 日本語で2〜3行の要約（英語の記事は翻訳して要約）
+要約:
+- （記事内容を日本語で簡潔に。各行を「- 」で始める3点程度の箇条書き。英語記事は翻訳する）
 判定基準: 「${filter.prompt}」に関連する場合は PASSED、関連しない場合は REJECTED`;
 
         const result = await callLLM(prompt, config);
@@ -313,30 +363,39 @@ app.get("/api/run", async (req, res) => {
       }
     }
 
-    // 3. 接続された各 Discord ノードへ投稿
+    // 3. 接続された各 Discord ノードへ投稿（記事ごとに埋め込みカードで送信）
     if (discords.length && passedArticles.length > 0) {
       send({ type: "status", message: `[${filter.name}] ${passedArticles.length} 件をDiscordに投稿中...` });
 
       for (const discord of discords) {
         try {
-          await fetch(discord.webhookUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              content:
-                `📰 **${filter.name}** (${new Date().toLocaleDateString("ja-JP")})\n` +
-                `${passedArticles.length} 件の関連記事が見つかりました`,
-            }),
-          });
-
           for (const article of passedArticles) {
             await new Promise((r) => setTimeout(r, 500));
+
+            const footerParts = [
+              article.feedName,
+              formatJST(article.isoDate) ? `${formatJST(article.isoDate)} JST` : "",
+              domainOf(article.link),
+            ].filter(Boolean);
+
+            const embed = {
+              title: (article.title || "").slice(0, 256),
+              url: article.link,
+              color: 0x57f287, // Discord グリーン
+              description: extractSummary(article.aiResult).slice(0, 4000),
+              footer: { text: footerParts.join(" / ").slice(0, 2048) },
+            };
+            if (article.isoDate && !isNaN(new Date(article.isoDate))) {
+              embed.timestamp = new Date(article.isoDate).toISOString();
+            }
+            if (article.image) embed.thumbnail = { url: article.image };
+
             await fetch(discord.webhookUrl, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                content:
-                  `**${article.title}**\n🔗 ${article.link}\n📌 ${article.feedName}\n\n${article.aiResult}`.slice(0, 2000),
+                username: filter.name || undefined,
+                embeds: [embed],
               }),
             });
           }
