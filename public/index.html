@@ -128,6 +128,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
   <div class="tb-sep"></div>
   <button class="tb-btn" onclick="exportConfig()">⬇ Export</button>
   <button class="tb-btn" onclick="document.getElementById('importFile').click()">⬆ Import</button>
+  <button class="tb-btn" onclick="clearSeen()">🗑 既読リセット</button>
   <button class="tb-btn" onclick="toggleFlow()">📊 Live Flow</button>
   <input type="file" id="importFile" accept="application/json" style="display:none" onchange="importConfig(event)">
   <button class="btn-run" id="btnRun" onclick="run()">▶ Run</button>
@@ -466,6 +467,7 @@ async function run(){
     if(d.type==="genre_start") addDivider(`🛠 ${d.genre}`);
     if(d.type==="feed_done") addResult({badge:"info",title:`📡 ${d.name}`,detail:`${d.count} 件取得`,time:now()});
     if(d.type==="feed_error") addResult({badge:"error",title:`📡 ${d.name}`,detail:d.error,time:now()});
+    if(d.type==="skipped") addResult({badge:"info",title:`⏭ ${d.count}件スキップ（既読）`,time:now()});
     if(d.type==="article"){
       if(d.passed) passed++;
       addResult({badge:d.passed?"passed":"rejected",title:d.title,link:d.link,source:d.feedName,detail:d.aiResult,time:d.timestamp});
@@ -487,6 +489,12 @@ async function run(){
 }
 function now(){ return new Date().toLocaleTimeString("ja-JP"); }
 function toggleFlow(){ document.getElementById("flow").classList.toggle("open"); }
+
+async function clearSeen(){
+  if(!confirm("既読履歴をリセットしますか？\n次回のRunで全記事が再取得されます。")) return;
+  await fetch("/api/seen",{method:"DELETE"});
+  setStatus("既読履歴をリセットしました");
+}
 
 function addDivider(text){
   const list=document.getElementById("resultsList");

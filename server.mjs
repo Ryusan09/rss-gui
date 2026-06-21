@@ -14,6 +14,7 @@ app.use(express.static(join(__dirname, "public")));
 
 const CONFIG_PATH = join(__dirname, "config.json");
 const LOCAL_CONFIG_PATH = join(__dirname, "config.local.json");
+const SEEN_PATH = join(__dirname, "seen.json");
 
 // ---------- デフォルト設定 ----------
 // ノードグラフ: feed / filter / discord の 3 種類のノードを edges で接続する。
@@ -37,6 +38,14 @@ const DEFAULT_CONFIG = {
 };
 
 const DEFAULT_LOCAL = { geminiApiKey: "", webhooks: {} };
+
+function loadSeen() {
+  return new Set(readJSON(SEEN_PATH, { links: [] }).links);
+}
+
+function saveSeen(seen) {
+  writeFileSync(SEEN_PATH, JSON.stringify({ links: [...seen] }, null, 2));
+}
 
 function readJSON(path, fallback) {
   if (existsSync(path)) {
@@ -263,6 +272,7 @@ app.get("/api/run", async (req, res) => {
     res.write(`data: ${JSON.stringify(data)}\n\n`);
   }
 
+  const seen = loadSeen();
   const parser = new Parser();
   const nodes = config.nodes || [];
   const edges = config.edges || [];
@@ -312,6 +322,14 @@ app.get("/api/run", async (req, res) => {
       }
     }
 
+    // 既読記事をスキップ
+    const beforeSkip = allArticles.length;
+    allArticles = allArticles.filter((a) => !a.link || !seen.has(a.link));
+    const skippedCount = beforeSkip - allArticles.length;
+    if (skippedCount > 0) {
+      send({ type: "skipped", genre: filter.name, count: skippedCount });
+    }
+
     // フィルター側の上限で総件数をキャップ
     if (filter.limit && allArticles.length > filter.limit) {
       allArticles = allArticles.slice(0, filter.limit);
@@ -339,6 +357,7 @@ app.get("/api/run", async (req, res) => {
         const passed = result.includes("PASSED");
         grandTotal++;
         if (passed) grandPassed++;
+        if (article.link) seen.add(article.link);
 
         send({
           type: "article",
@@ -406,11 +425,18 @@ app.get("/api/run", async (req, res) => {
       }
     }
 
+    saveSeen(seen);
     send({ type: "genre_done", genre: filter.name, passed: passedArticles.length, total: allArticles.length });
   }
 
   send({ type: "done", passed: grandPassed, total: grandTotal });
   res.end();
+});
+
+// ---------- API: 既読リセット ----------
+app.delete("/api/seen", (req, res) => {
+  saveSeen(new Set());
+  res.json({ ok: true });
 });
 
 // ---------- サーバー起動 ----------
