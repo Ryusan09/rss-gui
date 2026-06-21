@@ -39,12 +39,22 @@ const DEFAULT_CONFIG = {
 
 const DEFAULT_LOCAL = { geminiApiKey: "", webhooks: {} };
 
+const SEEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30日
+
+// seen.json の形式: { "url": "ISODate", ... }
+// ロード時に TTL 切れエントリを自動削除して Map で返す
 function loadSeen() {
-  return new Set(readJSON(SEEN_PATH, { links: [] }).links);
+  const raw = readJSON(SEEN_PATH, {});
+  const cutoff = Date.now() - SEEN_TTL_MS;
+  const map = new Map();
+  for (const [url, ts] of Object.entries(raw)) {
+    if (new Date(ts).getTime() >= cutoff) map.set(url, ts);
+  }
+  return map;
 }
 
-function saveSeen(seen) {
-  writeFileSync(SEEN_PATH, JSON.stringify({ links: [...seen] }, null, 2));
+function saveSeen(map) {
+  writeFileSync(SEEN_PATH, JSON.stringify(Object.fromEntries(map), null, 2));
 }
 
 function readJSON(path, fallback) {
@@ -357,7 +367,7 @@ app.get("/api/run", async (req, res) => {
         const passed = result.includes("PASSED");
         grandTotal++;
         if (passed) grandPassed++;
-        if (article.link) seen.add(article.link);
+        if (article.link) seen.set(article.link, new Date().toISOString());
 
         send({
           type: "article",
@@ -435,7 +445,7 @@ app.get("/api/run", async (req, res) => {
 
 // ---------- API: 既読リセット ----------
 app.delete("/api/seen", (req, res) => {
-  saveSeen(new Set());
+  saveSeen(new Map());
   res.json({ ok: true });
 });
 
