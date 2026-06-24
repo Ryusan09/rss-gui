@@ -44,6 +44,7 @@ Config is stored in two files that the server merges on load and splits on save:
 
 - **`config.json`** — node graph structure, engine choice. Git-tracked.
 - **`config.local.json`** — `geminiApiKey` and `webhookUrl` per Discord node. Git-ignored (secrets).
+- **`seen.json`** — set of article URLs already processed. Git-ignored. Prevents re-processing on subsequent runs.
 
 When saving, `server.mjs:122-164` strips secret fields from the in-memory config and writes them to `config.local.json`, writing the rest to `config.json`.
 
