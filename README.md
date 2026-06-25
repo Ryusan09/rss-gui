@@ -13,6 +13,7 @@ RSS フィードを **AI で要約・フィルタリング** し、条件に合�
 - 🎯 **自然言語フィルター** — 「AI に関する技術ニュースのみ」のように日本語で条件を指定するだけ
 - 📝 **自動要約・翻訳** — 各記事を AI が判定（PASSED / REJECTED）し、日本語で 2〜3 行に要約（英語記事は翻訳）
 - 💬 **Discord 連携** — フィルターに接続した Discord ノードの Webhook へ、通過記事を **埋め込みカード**（リンク付きタイトル・箇条書き要約・サムネイル画像・媒体名/日時/ドメインのフッター）で投稿（複数接続可）
+- ⏰ **定期実行** — 毎日指定時刻（JST、既定 07:00）に自動で Run。ツールバーの ⏰ で ON/OFF と時刻を設定（サーバー起動中に有効）
 - 📊 **Live Flow** — SSE（Server-Sent Events）で処理状況をブラウザに逐次配信
 - 💾 **Export / Import** — 構成を JSON ファイルで書き出し・読み込み
 - 🔐 **シークレット分離** — API キーと Webhook URL はローカル専用ファイルに保存し、Git にコミットされません
@@ -78,6 +79,7 @@ npm start
 {
   "engine": "codex",
   "geminiModel": "gemini-2.5-flash",
+  "schedule": { "enabled": true, "time": "07:00" },  // 毎日この時刻(JST)に自動Run
   "nodes": [
     { "id": "feed-openai", "type": "feed",   "x": 120, "y": 60,  "name": "OpenAI Blog", "url": "https://openai.com/blog/rss.xml", "limit": 5, "enabled": true },
     { "id": "filter-ai",   "type": "filter", "x": 340, "y": 300, "name": "AIニュース", "prompt": "AI・人工知能に関連する技術的なニュース", "limit": 20, "enabled": true },

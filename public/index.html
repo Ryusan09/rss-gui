@@ -97,6 +97,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
 .gemini-wrap{display:none;align-items:center;gap:6px}
 .gemini-wrap.show{display:flex}
 .gemini-wrap input{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:6px 10px;border-radius:6px;font-size:12px;width:150px}
+.sched{display:flex;align-items:center;gap:6px;font-size:12px;color:#c9d1d9;white-space:nowrap}
+.sched input[type=checkbox]{accent-color:#238636;cursor:pointer;width:14px;height:14px}
+.sched input[type=time]{background:#0d1117;border:1px solid #30363d;color:#c9d1d9;padding:5px 6px;border-radius:6px;font-size:12px;color-scheme:dark}
+.sched input[type=time]:disabled{opacity:.4}
 
 ::-webkit-scrollbar{width:8px;height:8px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -121,6 +125,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;backgrou
       <option value="gemini-3.5-flash">gemini-3.5-flash</option>
     </select>
   </div>
+  <div class="tb-sep"></div>
+  <label class="sched" title="毎日この時刻(JST)に自動でRunします">
+    <input type="checkbox" id="schedEnabled" onchange="onScheduleChange()">
+    ⏰ 毎日
+    <input type="time" id="schedTime" value="07:00" onchange="onScheduleChange()">
+  </label>
   <div class="tb-sep"></div>
   <button class="tb-btn" onclick="addNode('feed')">📡 RSS</button>
   <button class="tb-btn" onclick="addNode('filter')">🛠 Filter</button>
@@ -186,9 +196,23 @@ async function init() {
   document.getElementById("engine").value = config.engine || "codex";
   document.getElementById("geminiKey").value = config.geminiApiKey || "";
   document.getElementById("geminiModel").value = config.geminiModel || "gemini-2.5-flash";
+  config.schedule = config.schedule || { enabled: true, time: "07:00" };
+  document.getElementById("schedEnabled").checked = config.schedule.enabled !== false;
+  document.getElementById("schedTime").value = config.schedule.time || "07:00";
+  document.getElementById("schedTime").disabled = config.schedule.enabled === false;
   onEngineChange(true);
   applyView();
   renderNodes();
+}
+
+// ---------- 定期実行スケジュール ----------
+function onScheduleChange(){
+  if(!config.schedule) config.schedule = {};
+  config.schedule.enabled = document.getElementById("schedEnabled").checked;
+  config.schedule.time = document.getElementById("schedTime").value || "07:00";
+  document.getElementById("schedTime").disabled = !config.schedule.enabled;
+  saveConfig();
+  setStatus(config.schedule.enabled ? `毎日 ${config.schedule.time} (JST) に自動Runします` : "自動Runを無効にしました");
 }
 
 // ---------- ビュー(パン/ズーム) ----------

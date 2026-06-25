@@ -23,6 +23,8 @@ const SEEN_PATH = join(__dirname, "seen.json");
 const DEFAULT_CONFIG = {
   engine: "codex",
   geminiModel: "gemini-2.5-flash",
+  // 定期実行: 毎日 time(JST) に自動で Run する
+  schedule: { enabled: true, time: "07:00" },
   nodes: [
     { id: "feed-openai", type: "feed", x: 120, y: 60, name: "OpenAI Blog", url: "https://openai.com/blog/rss.xml", limit: 5, enabled: true },
     { id: "feed-google", type: "feed", x: 340, y: 60, name: "Google AI Blog", url: "https://blog.google/technology/ai/rss/", limit: 5, enabled: true },
@@ -98,11 +100,25 @@ function genresToGraph(genres, local) {
   return { nodes, edges };
 }
 
+// schedule 設定を正規化（enabled は既定 true、time は "HH:MM" にパディング）
+function normalizeSchedule(s) {
+  s = s || {};
+  let time = "07:00";
+  const m = /^(\d{1,2}):(\d{2})$/.exec(s.time || "");
+  if (m) {
+    const h = String(Math.min(23, Math.max(0, +m[1]))).padStart(2, "0");
+    const mm = String(Math.min(59, Math.max(0, +m[2]))).padStart(2, "0");
+    time = `${h}:${mm}`;
+  }
+  return { enabled: s.enabled !== false, time };
+}
+
 // 設定の正規化 + 旧フォーマットからの自動移行
 function normalizeConfig(base, local) {
   const cfg = {
     engine: base.engine || "codex",
     geminiModel: base.geminiModel || "gemini-2.5-flash",
+    schedule: normalizeSchedule(base.schedule),
     nodes: [],
     edges: [],
   };
@@ -144,6 +160,7 @@ function saveConfig(config) {
   const main = {
     engine: config.engine || "codex",
     geminiModel: config.geminiModel || "gemini-2.5-flash",
+    schedule: normalizeSchedule(config.schedule),
     nodes: [],
     edges: [],
   };
@@ -190,6 +207,7 @@ app.get("/api/config", (req, res) => {
 
 app.post("/api/config", (req, res) => {
   saveConfig(req.body);
+  startScheduler(); // schedule 変更を即時反映
   res.json({ ok: true });
 });
 
@@ -283,21 +301,10 @@ function extractSummary(aiResult) {
   return lines.filter((l) => !/^(判定|理由|要約)[:：]/.test(l)).join("\n");
 }
 
-// ---------- API: 実行（SSE でリアルタイム配信） ----------
-app.get("/api/run", async (req, res) => {
+// ---------- 処理パイプライン本体（手動Run・定期Runで共用） ----------
+// send(event) はイベント配信用コールバック。SSE では res.write、定期実行では console 出力。
+async function runPipeline(send) {
   const config = loadConfig();
-
-  // SSE ヘッダー
-  res.writeHead(200, {
-    "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache",
-    Connection: "keep-alive",
-  });
-
-  function send(data) {
-    res.write(`data: ${JSON.stringify(data)}\n\n`);
-  }
-
   const seen = loadSeen();
   const parser = new Parser();
   const nodes = config.nodes || [];
@@ -456,6 +463,21 @@ app.get("/api/run", async (req, res) => {
   }
 
   send({ type: "done", passed: grandPassed, total: grandTotal });
+}
+
+// ---------- API: 実行（SSE でリアルタイム配信） ----------
+app.get("/api/run", async (req, res) => {
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+  });
+  const send = (data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
+  try {
+    await runPipeline(send);
+  } catch (err) {
+    send({ type: "status", message: "⚠️ エラー: " + err.message });
+  }
   res.end();
 });
 
@@ -465,9 +487,65 @@ app.delete("/api/seen", (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- 定期実行スケジューラ ----------
+const pad2 = (n) => String(n).padStart(2, "0");
+
+// 定期Run のイベントをコンソールに要約出力（SSE の代わり）
+function consoleSend(evt) {
+  switch (evt.type) {
+    case "status": console.log("   " + evt.message); break;
+    case "genre_start": console.log(`▶ [${evt.genre}]`); break;
+    case "feed_error": console.log(`   ⚠️ フィード取得失敗 [${evt.name}]: ${evt.error}`); break;
+    case "article": console.log(`   ${evt.passed ? "✅ PASSED " : "—  REJECTED"} ${evt.title}`); break;
+    case "article_error": console.log(`   ⚠️ 記事処理エラー: ${evt.error}`); break;
+    case "done": console.log(`✅ 定期Run完了: ${evt.passed}/${evt.total} 件が PASSED`); break;
+  }
+}
+
+async function runScheduled() {
+  const ts = new Date().toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" });
+  console.log(`\n⏰ [${ts}] 定期Run を開始します`);
+  try {
+    await runPipeline(consoleSend);
+  } catch (err) {
+    console.error(`⚠️ 定期Run でエラー: ${err.message}`);
+  }
+}
+
+// 次に hour:minute(JST) を迎えるまでのミリ秒
+function msUntilJST(hour, minute) {
+  const now = new Date();
+  const jstNow = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Tokyo" }));
+  const next = new Date(jstNow);
+  next.setHours(hour, minute, 0, 0);
+  if (next.getTime() <= jstNow.getTime()) next.setDate(next.getDate() + 1);
+  return next.getTime() - jstNow.getTime();
+}
+
+let scheduleTimer = null;
+// config の schedule に従って次回 Run を 1 回だけ予約。実行後に翌日分を再予約する。
+function startScheduler() {
+  if (scheduleTimer) { clearTimeout(scheduleTimer); scheduleTimer = null; }
+  const { schedule } = loadConfig();
+  if (!schedule || schedule.enabled === false) {
+    console.log("⏰ 定期Run: 無効");
+    return;
+  }
+  const [h, m] = schedule.time.split(":").map(Number);
+  const delay = msUntilJST(h, m);
+  const hrs = Math.floor(delay / 3600000);
+  const mins = Math.round((delay % 3600000) / 60000);
+  console.log(`⏰ 定期Run: 毎日 ${pad2(h)}:${pad2(m)} JST に実行（次回まで約 ${hrs}時間${mins}分）`);
+  scheduleTimer = setTimeout(async () => {
+    await runScheduled();
+    startScheduler(); // 翌日分を再予約（設定を読み直す）
+  }, delay);
+}
+
 // ---------- サーバー起動 ----------
 const PORT = 3000;
 app.listen(PORT, () => {
   console.log(`\n🚀 AI RSS Node が起動しました！`);
   console.log(`   ブラウザで開いてください → http://localhost:${PORT}\n`);
+  startScheduler();
 });
