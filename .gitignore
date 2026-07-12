@@ -2,3 +2,4 @@ node_modules/
 config.local.json
 seen.json
 .claude/settings.local.json
+.DS_Store
